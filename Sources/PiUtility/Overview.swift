@@ -17,7 +17,7 @@ struct Overview: View {
             Section {
                 row(.pins, status.map { $0.pins.isEmpty ? "" : "\($0.pins.values.count { $0 == .free }) available" } ?? (model.hasPorts ? "40 pins" : "\(model.header.pins.count) contacts"))
                 ForEach(model.sections.dropFirst().flatMap(\.pages)) { page in
-                    row(page, page == .volume ? VolumePage.state(of: .shared) : page == .eeprom ? (status == nil ? nil : EEPROM.this?.version).map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "" : status.flatMap { $0.facts[page] }.flatMap { Ports.summary(of: page, $0) } ?? model.specs(for: page).first { $0.value.count < 25 }?.value ?? (model.pins(for: page).isEmpty ? "" : "\(model.pins(for: page).count) contacts"))
+                    row(page, page == .volume ? VolumePage.state(of: .shared) : page == .eeprom ? (status == nil ? nil : EEPROM.version).map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "" : status.flatMap { $0.facts[page] }.flatMap { Ports.summary(of: page, $0) } ?? model.specs(for: page).first { $0.value.count < 25 }?.value ?? (model.pins(for: page).isEmpty ? "" : "\(model.pins(for: page).count) contacts"))
                 }
             }
         }

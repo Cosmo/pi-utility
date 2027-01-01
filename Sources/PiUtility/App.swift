@@ -17,6 +17,7 @@ import SwiftUI
                 CommandGroup(replacing: .help) {
                     Link("config.txt Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/config_txt.html")!)
                     Link("cmdline.txt Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/configuration.html#kernel-command-line-cmdline-txt")!)
+                    Link("EEPROM Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration")!)
                     Link("Raspberry Pi Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio")!)
                 }
                 CommandGroup(before: .sidebar) {
@@ -262,7 +263,7 @@ struct Detail: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .overview: Overview(model: model, status: isLive ? status : nil) { go($0 == .power ? model.powerPage(power) : $0) }
-        case .eeprom: EEPROMFacts(model: model, chip: isLive ? EEPROM.this : nil, start: EEPROM.start, go: go)
+        case .eeprom: if isLive, let chip = ChipSettings.shared { ChipPage(chip: chip, screen: screen) } else { EEPROMFacts(model: model, go: go) }
         case .volume: VolumePage(go: go)
         case .hardware, .startup: Color.clear.allowsHitTesting(false)
         case .pins: PinSearch(search: $search, screen: screen)
@@ -335,7 +336,7 @@ struct BoardTitle: View {
                         Text(page == .volume && !isLive && BootVolume.shared.exists == true ? "BOOT" : model.name).font(.title.bold())
                         if page == .eeprom {
                             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
-                                if isLive, let version = EEPROM.this?.version { row("Version", Text(version, format: .dateTime.year().month(.wide).day())) }
+                                if isLive, let version = EEPROM.version { row("Version", Text(version, format: .dateTime.year().month(.wide).day())) }
                                 row("Size", Text("2 MB"))
                             }
                         } else if page == .volume {

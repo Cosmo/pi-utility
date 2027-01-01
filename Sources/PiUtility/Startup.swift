@@ -83,13 +83,8 @@ struct StartupPage: View {
         }
     }
 
-    /// Pectin asks people to unmount BOOT first. If that fails, the Raspberry Pi keeps running.
     private func restart() async {
-        let isAllowed = await Restart.isAllowed()
-        await boot.unmount()
-        guard boot.problem == nil else { return }
-        if isAllowed, await Restart.now() { return }
-        problem = ("Your Raspberry Pi is ready to restart.", "Choose Apple menu > Restart to apply the changes.")
+        if await !Restart.unmountAndRestart(boot) { problem = ("Your Raspberry Pi is ready to restart.", "Choose Apple menu > Restart to apply the changes.") }
     }
 }
 

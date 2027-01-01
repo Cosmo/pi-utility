@@ -267,17 +267,9 @@ private let catalog = Catalog(kinds: try! JSONDecoder().decode([DeviceKind].self
     #expect(Stage.lean(from: inside, to: Model.pi500plus.shot(for: .overview), by: -1).open == 1)
 }
 
-@Test func readsTheSettingsOfTheChip() {
-    let config = "[all]\nBOOT_UART=1\nBOOT_ORDER=0xf72641\nNET_INSTALL_AT_POWER_ON=1\nSDRAM_BANKLOW=3\n[pi4]\nBOOT_UART=0\n[pi500]\nPSU_MAX_CURRENT=5000\n[all]\n# HDMI_DELAY=1\nNEW_KEY=abc\n"
-    let chip = EEPROM(version: "2026/12/02 07:14:07 version 8f766213 (release)", config: config, model: "pi5")
-    #expect(chip.order == [.card, .usb, .nvme, .network, .http, .restart])
-    #expect(chip.settings.map(\.key) == ["BOOT_UART", "NET_INSTALL_AT_POWER_ON", "SDRAM_BANKLOW", "NEW_KEY"])
-    #expect(chip.settings.map(\.value) == ["1", "1", "3", "abc"] && chip.settings.map(\.meaning) == ["On", "On", nil, nil] && chip.settings[3].name == nil)
-    #expect(chip.version.map { Calendar(identifier: .iso8601).dateComponents(in: .gmt, from: $0) }.map { [$0.year, $0.month, $0.day] } == [2026, 12, 2])
-    #expect(EEPROM(version: nil, config: config, model: "pi500plus").settings.contains { $0.meaning == "5 A" })
-    // Nothing set, or something strange.
-    #expect(EEPROM(version: "?", config: "", model: "pi5") == EEPROM(version: nil, config: "BOOT_ORDER=x", model: "pi5"))
-    #expect(EEPROM(version: nil, config: "", model: "pi5").order == [.card, .usb, .restart] && EEPROM.factoryOrder == [.card, .nvme, .usb, .restart])
+@Test func readsTheBootOrder() {
+    #expect(EEPROM.order(0xF72641) == [.card, .usb, .nvme, .network, .http, .restart] && EEPROM.factoryOrder == [.card, .nvme, .usb, .restart])
+    #expect(EEPROM.date("2026/12/02 07:14:07 version 8f766213 (release)") == Date(timeIntervalSince1970: 1_796_195_647) && EEPROM.date("?") == nil)
 }
 
 @Test func cameraKeepsTheHeaderInView() {

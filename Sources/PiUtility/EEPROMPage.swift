@@ -1,0 +1,357 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The settings of the chip in this Raspberry Pi.
+struct ChipPage: View {
+    let chip: ChipSettings, screen: Screen
+    private let boot = BootVolume.shared
+    @State private var tab = ChipSetting.Tab.startup
+    @State private var info: String?
+    @State private var isApplying = false
+    @State private var isRestarting = false
+    @State private var problem: (title: String, reason: String)?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Settings", selection: $tab) { ForEach(ChipSetting.Tab.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 4).padding(.bottom, 8)
+            Form {
+                if tab == .startup { order }
+                ForEach(ChipSetting.groups.filter { $0.tab == tab }, id: \.name) { group in
+                    let settings = group.settings.filter { $0.fits(chip.model.id) }
+                    Section(group.name == "microSD Card" && chip.model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : group.name) { ForEach(settings) { row($0, isIndented: settings.contains(where: \.isToggle)) } }
+                }
+                let others = chip.now.others(than: ChipSetting.known.subtracting(ChipSetting.groups.flatMap(\.settings).filter { !$0.fits(chip.model.id) }.map(\.key)))
+                if tab == .trouble, !others.isEmpty {
+                    Section { VStack(alignment: .leading, spacing: 5) { ForEach(others.indices, id: \.self) { code(others[$0]) } } } header: { Text("More Settings") } footer: { Text("This app doesn’t change these.").foregroundStyle(.secondary) }
+                }
+            }
+            .formStyle(.grouped).id(tab)
+            Divider()
+            bar
+        }
+        .onChange(of: chip.canApply, initial: true) { screen.apply = chip.canApply ? { isApplying = true } : nil }
+        .onDisappear { screen.apply = nil }
+        .task(id: boot.folder) { await chip.check() }
+        .sheet(isPresented: $isApplying) { ChipSheet(chip: chip) }
+        .confirmationDialog("Are you sure you want to restart your Raspberry Pi now?", isPresented: $isRestarting) { Button("Restart") { Task { await restart() } } } message: { Text("Keep the power connected until macOS has started.") }
+        .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(problem?.reason ?? "") }
+    }
+
+    @ViewBuilder private var order: some View {
+        Section {
+            OrderList(chip: chip)
+            LabeledContent("If Nothing Is Found") { Picker("If Nothing Is Found", selection: Binding { chip.end } set: { chip.finish(with: $0) }) { Text("Try Again").tag(EEPROM.Source.restart); Text("Stop").tag(EEPROM.Source.stop) }.labelsHidden().fixedSize() }
+        } header: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Boot Order")
+                Text("Your Raspberry Pi starts from the first one with a system. Drag to change the order.").font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary)
+            }
+        } footer: { if let blocked = chip.blocked { Warned(text: blocked) } }
+    }
+
+    // MARK: Rows
+
+    private func row(_ setting: ChipSetting, isIndented: Bool) -> some View {
+        let value = chip.value(setting), warning = warning(setting, value)
+        return HStack(spacing: 10) {
+            if case .toggle(let on, let off) = setting.control {
+                Toggle(setting.name, isOn: Binding { value == on } set: { chip.set(setting, to: $0 ? on : off) }).toggleStyle(.checkbox).labelsHidden()
+            } else if isIndented { Color.clear.frame(width: 16, height: 16) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(setting.name)
+                if let warning { Warned(text: warning) } else if let about = setting.about, setting.key != "WAIT_FOR_POWER_BUTTON" || !chip.isOn("POWER_OFF_ON_HALT") { Text(about).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 12)
+            control(setting, value)
+            Button("About \(setting.name)", systemImage: "info.circle") { info = info == setting.key ? nil : setting.key }.labelStyle(.iconOnly).buttonStyle(.borderless).font(.system(size: 15))
+                .popover(isPresented: Binding { info == setting.key } set: { if !$0, info == setting.key { info = nil } }, arrowEdge: .trailing) { details(setting) }
+        }
+    }
+    @ViewBuilder private func control(_ setting: ChipSetting, _ value: String) -> some View {
+        let change = Binding { value } set: { chip.set(setting, to: $0) }
+        switch setting.control {
+        case .toggle: EmptyView()
+        case .choice(let choices):
+            Picker(setting.name, selection: change) {
+                ForEach(choices, id: \.value) { choice in
+                    if choice.value == "0", setting.key == "SDRAM_BANKLOW" { Divider() }
+                    VStack { Text(choice.word); if let hint = choice.hint { Text(hint) } }.tag(choice.value)
+                }
+                if !choices.contains(where: { $0.value == value }) { Divider(); Text(value).tag(value) }
+            }
+            .labelsHidden().fixedSize()
+        case .number(let range, let unit, let scale): NumberField(name: setting.name, value: change, range: range, unit: unit, scale: scale)
+        case .text(let empty, _): TextField(setting.name, text: change, prompt: Text(empty)).labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 210)
+        case .flags(let flags):
+            let on = ChipSetting.number(value)
+            Menu(on == 0 ? "None" : on == flags.reduce(0) { $0 | $1.bit } ? "All" : "\(on.nonzeroBitCount) of \(flags.count)") {
+                ForEach(flags, id: \.bit) { flag in Toggle(flag.word, isOn: Binding { on & flag.bit != 0 } set: { chip.set(setting, to: $0 ? "0x" + String(on | flag.bit, radix: 16) : on & ~flag.bit == 0 ? "0" : "0x" + String(on & ~flag.bit, radix: 16)) }) }
+            }
+            .fixedSize()
+        case .certificate:
+            HStack {
+                Text(value.isEmpty ? "None" : "Custom").foregroundStyle(.secondary)
+                if !value.isEmpty { Button("Remove") { chip.use(certificate: nil) } }
+                Button("Choose…", action: chooseCertificate)
+            }
+        }
+    }
+
+    private func warning(_ setting: ChipSetting, _ value: String) -> String? {
+        if let problem = setting.problem(value) { return problem }
+        return switch setting.key {
+        case "WAIT_FOR_POWER_BUTTON" where value == "1" && !chip.isOn("POWER_OFF_ON_HALT"): "Turn on Save Power When Shut Down, which this needs."
+        case "NET_INSTALL_ENABLED" where value == "1" && chip.isOn("DISABLE_HDMI"), "NET_INSTALL_AT_POWER_ON" where value == "1" && chip.isOn("DISABLE_HDMI"): "Turn on Show Startup Information, which this needs."
+        case "ENABLE_SELF_UPDATE" where value == "0", "FREEZE_VERSION" where value == "1": "You then need a rescue card to change the EEPROM again."
+        case "TFTP_PREFIX_STR" where !value.isEmpty && chip.now["TFTP_PREFIX"] != "1": "Set Folder to Custom to use it."
+        case "CLIENT_IP" where !value.isEmpty && (chip.now["TFTP_IP"] == nil || chip.now["SUBNET"] == nil): "Also fill in Server and Subnet Mask."
+        case "HTTP_PATH" where !value.isEmpty && chip.now["HTTP_HOST"] == nil: "Only counts with your own server."
+        case "XHCI_DEBUG" where ChipSetting.number(value) & 0x60 != 0: "Can slow down startup a lot, or stop it."
+        default: nil
+        }
+    }
+
+    private func details(_ setting: ChipSetting) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(setting.name).font(.headline)
+            ForEach(setting.info, id: \.self) { Text(LocalizedStringKey($0)).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true) }
+            Divider().padding(.vertical, 4)
+            Text("In the EEPROM:").font(.subheadline).foregroundStyle(.secondary)
+            if let value = chip.now[setting.key] { code("\(setting.key)=\(value)") } else {
+                let standard = setting.standard(chip.model.id)
+                code(setting.key)
+                Text(standard.isEmpty ? "Not set" : "Not set, counts as \(standard)").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .padding(16).frame(width: 360, alignment: .leading).background { Color(nsColor: .windowBackgroundColor).padding(-20) }
+    }
+    private func code(_ line: String) -> some View { Text(StartupFile.config.colored(line)).font(.system(size: 12, design: .monospaced)).textSelection(.enabled) }
+
+    private var bar: some View {
+        let count = chip.changes.count
+        return HStack(spacing: 10) {
+            Button("Restore Defaults") { withAnimation { chip.restoreDefaults() } }
+            Spacer(minLength: 16)
+            if chip.isBusy || boot.isBusy { ProgressView().controlSize(.small) }
+            if count > 0 {
+                if let refusal = chip.refusal { status(refusal, "exclamationmark.triangle.fill", .yellow) } else { status(count == 1 ? "1 change" : "\(count) changes") }
+                Button("Revert") { withAnimation { chip.revert() } }
+                Button("Apply…") { isApplying = true }.buttonStyle(.borderedProminent).disabled(!chip.canApply)
+            } else {
+                switch chip.state {
+                case .waiting:
+                    if let problem = boot.problem { status(problem, "exclamationmark.triangle.fill", .yellow) } else { status("Restart to change the EEPROM", "checkmark.circle.fill", .green) }
+                    Button("Don’t Change") { Task { await cancel() } }
+                    Button("Restart…") { isRestarting = true }.buttonStyle(.borderedProminent)
+                case .failed:
+                    status("The EEPROM wasn’t changed", "exclamationmark.triangle.fill", .yellow)
+                    Button("OK") { chip.finishFailure(tryAgain: false) }
+                    Button("Try Again") { withAnimation { chip.finishFailure(tryAgain: true) } }.buttonStyle(.borderedProminent)
+                case .nothing: if let refusal = chip.refusal { status(refusal, "exclamationmark.triangle.fill", .yellow) } else { status("No changes") }
+                }
+            }
+        }
+        .buttonBorderShape(.capsule).disabled(chip.isBusy || boot.isBusy).padding(.horizontal, 20).frame(height: 56)
+    }
+    private func status(_ text: String, _ symbol: String? = nil, _ color: Color = .secondary) -> some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).foregroundStyle(color) }
+            Text(text).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Actions
+
+    private func restart() async {
+        if await !Restart.unmountAndRestart(boot) { problem = ("Your Raspberry Pi is ready to restart.", "Choose Apple menu > Restart to change the EEPROM.") }
+    }
+    private func cancel() async {
+        do throws(EEPROMUpdate.Problem) { try await chip.cancel() } catch { problem = error.words.map { ("The EEPROM will still change.", $0) } }
+    }
+
+    private func chooseCertificate() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.x509Certificate]
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        // The chip has little room for it, and can only read this format.
+        guard let data = try? Data(contentsOf: file), data.count <= EEPROMImage.longestCertificate, SecCertificateCreateWithData(nil, data as CFData) != nil else {
+            return problem = ("“\(file.lastPathComponent)” can’t be used.", "Choose a certificate in DER format that isn’t larger than 2 KB.")
+        }
+        chip.use(certificate: data)
+    }
+}
+
+extension EEPROMUpdate.Problem {
+    /// Nothing if people stopped it themselves.
+    var words: String? {
+        switch self {
+        case .cancelled: nil
+        case .offline: "To change the EEPROM, the app needs a file from Raspberry Pi. Check your internet connection, then try again."
+        case .notFound: "Raspberry Pi doesn’t offer the version that’s on your EEPROM anymore."
+        case .damaged: "The file from Raspberry Pi is damaged. Try again later."
+        case .tooLong: "The settings are too long."
+        case .turnedOff: "In config.txt, bootloader_update=0 prevents changes. Remove that line, then try again."
+        case .failed(let reason): reason.hasSuffix(".") ? reason : reason + "."
+        }
+    }
+}
+
+extension ChipSetting { var isToggle: Bool { if case .toggle = control { true } else { false } } }
+
+private struct Warned: View {
+    let text: String
+    var body: some View { HStack(alignment: .firstTextBaseline, spacing: 4) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow); Text(text).foregroundStyle(.secondary) }.font(.subheadline) }
+}
+
+/// Takes the closest number that the chip allows.
+private struct NumberField: View {
+    let name: String
+    @Binding var value: String
+    let range: ClosedRange<Double>, unit: String, scale: Double
+    var body: some View {
+        HStack(spacing: 5) {
+            TextField(name, value: Binding { (Double(value) ?? 0) / scale } set: { value = String(Int((min(max($0, range.lowerBound), range.upperBound) * scale).rounded())) }, format: .number.grouping(.never))
+                .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).monospacedDigit().frame(width: 64)
+            if !unit.isEmpty { Text(unit).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+/// The places to start from. The row under the pointer follows it, and the others make room.
+private struct OrderList: View {
+    let chip: ChipSettings
+    @State private var dragged: Int?
+    @State private var offset = 0.0
+    @State private var origin = 0
+    private let height = 38.0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(chip.places.enumerated()), id: \.element.id) { index, place in
+                row(place).frame(height: height)
+                    .overlay(alignment: .bottom) { if index < chip.places.count - 1 { Divider() } }
+                    .background { if dragged == place.id { RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)).shadow(color: .black.opacity(0.25), radius: 5, y: 2).padding(.horizontal, -6) } }
+                    .offset(y: dragged == place.id ? offset : 0).zIndex(dragged == place.id ? 1 : 0)
+                    .highPriorityGesture(drag(place)).allowsWindowActivationEvents(true)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAction(named: "Move Up") { if index > 0 { chip.move(index, to: index - 1) } }.accessibilityAction(named: "Move Down") { if index < chip.places.count - 1 { chip.move(index, to: index + 1) } }
+            }
+        }
+        .padding(.vertical, -6)
+    }
+
+    private func row(_ place: ChipSettings.Place) -> some View {
+        let isStart = place.source == chip.start
+        return HStack(spacing: 10) {
+            Toggle(place.source.name, isOn: Binding { place.isOn } set: { chip.turn(place, on: $0) }).toggleStyle(.checkbox).labelsHidden().disabled(chip.isNeeded(place))
+                .help(isStart ? "macOS starts from this disk, so you can’t turn it off." : "")
+            Text(place.source == .card && chip.model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : place.source.name).foregroundStyle(place.isOn ? .primary : .secondary)
+            Spacer()
+            if isStart { Text("Current Startup Disk").foregroundStyle(.secondary) }
+            Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+    }
+
+    private func drag(_ place: ChipSettings.Place) -> some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .global).onChanged { now in
+            guard let index = chip.places.firstIndex(where: { $0.id == place.id }) else { return }
+            if dragged == nil { (dragged, origin) = (place.id, index) }
+            let goal = min(max(origin + Int((now.translation.height / height).rounded()), 0), chip.places.count - 1)
+            if goal != index { withAnimation(.snappy(duration: 0.2)) { chip.move(index, to: goal) } }
+            offset = now.translation.height - Double(goal - origin) * height
+        }
+        .onEnded { _ in withAnimation(.snappy(duration: 0.2)) { (dragged, offset) = (nil, 0) } }
+    }
+}
+
+/// Shows what changes, and what to have ready.
+struct ChipSheet: View {
+    let chip: ChipSettings
+    private let boot = BootVolume.shared
+    @State private var changes: [ChipSettings.Change]
+    @State private var showsLines = false
+    @State private var problem: (title: String, reason: String)?
+    @Environment(\.dismiss) private var dismiss
+    @State private var lines: [StartupChange]
+    /// They stay on the sheet until it has closed.
+    init(chip: ChipSettings) {
+        self.chip = chip
+        _changes = State(initialValue: chip.changes)
+        _lines = State(initialValue: StartupChange.all(from: chip.saved.text, to: chip.now.text, of: .config))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Apply Changes to the EEPROM").font(.title2.bold())
+            Text("Changes take effect the next time your Raspberry Pi starts.").foregroundStyle(.secondary).padding(.top, 3)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(changes) { change in
+                            if change.id != changes.first?.id { Divider().padding(.horizontal, 12) }
+                            HStack(spacing: 7) {
+                                VStack(alignment: .leading, spacing: 2) { Text(change.name); Text(change.about).font(.subheadline).foregroundStyle(.secondary) }
+                                Spacer()
+                                if let old = change.old {
+                                    Text(old).foregroundStyle(.secondary)
+                                    Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary).accessibilityLabel("to")
+                                    Text(change.new)
+                                }
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 9)
+                        }
+                    }
+                    .background(.primary.opacity(0.04), in: .rect(cornerRadius: 8))
+                    DisclosureGroup("Show Details", isExpanded: $showsLines) {
+                        VStack(spacing: 0) { ForEach(lines) { line($0) } }
+                            .padding(.vertical, 5).background(.primary.opacity(0.04), in: .rect(cornerRadius: 8)).padding(.top, 8).foregroundStyle(.primary)
+                    }
+                    .foregroundStyle(.secondary).padding(.top, 12)
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 340).fixedSize(horizontal: false, vertical: true).padding(.top, 18)
+            VStack(alignment: .leading, spacing: 12) {
+                warning("Keep the power connected during the restart.", "If it’s interrupted, your Raspberry Pi may not start until you use a rescue card. To make one, choose Misc utility images in Raspberry Pi Imager.")
+                // The chip doesn’t tell whether it has one.
+                if chip.saved["HTTP_HOST"] != nil { warning("Your own public key will be removed.", "If you added one for your server, add it again after the restart.") }
+            }
+            .padding(.top, 18)
+            HStack {
+                if chip.isBusy { ProgressView().controlSize(.small); Text(boot.isBusy ? "Saving the changes…" : "Downloading from Raspberry Pi…").foregroundStyle(.secondary) } else { Text("This downloads 2 MB from Raspberry Pi.").font(.subheadline).foregroundStyle(.secondary) }
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Apply", action: apply).keyboardShortcut(.defaultAction)
+            }
+            .controlSize(.large).disabled(chip.isBusy).padding(.top, 22)
+        }
+        .padding(22).frame(width: 580).interactiveDismissDisabled(chip.isBusy)
+        .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(problem?.reason ?? "") }
+    }
+
+    private func warning(_ title: String, _ reason: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+            VStack(alignment: .leading, spacing: 3) { Text(title); Text(reason).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func apply() {
+        Task {
+            do throws(EEPROMUpdate.Problem) {
+                try await chip.apply()
+                dismiss()
+            } catch { problem = error.words.map { ("The changes couldn’t be applied.", $0 + " Your EEPROM wasn’t changed.") } }
+        }
+    }
+    private func line(_ change: StartupChange) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(change.isNew ? "+" : "−").foregroundStyle(change.isNew ? .green : .red).fontWeight(.bold).frame(width: 12)
+            Text(StartupFile.config.colored(change.text)).strikethrough(!change.isNew, color: .secondary).opacity(change.isNew ? 1 : 0.6)
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 12, design: .monospaced)).padding(.horizontal, 10).padding(.vertical, 4).background((change.isNew ? Color.green : .red).opacity(0.07))
+    }
+}

@@ -74,6 +74,20 @@ import IOKit
         try result.get()
     }
 
+    /// Mounts the volume if needed, and lets it change only after that.
+    func change(_ work: @escaping @Sendable (URL) throws(EEPROMUpdate.Problem) -> Void) async throws(EEPROMUpdate.Problem) {
+        guard !isBusy else { throw .failed("BOOT is in use. Try again.") }
+        // Finder may have unmounted it.
+        await refresh()
+        if folder == nil { await mount() }
+        guard let folder else { if exists == false { throw .failed("The boot volume wasn’t found.") } else if let problem { throw .failed(problem) } else { throw .cancelled } }
+        (isBusy, problem) = (true, nil)
+        defer { isBusy = false }
+        let result = await Task.detached { Result { () throws(EEPROMUpdate.Problem) in try work(folder) } }.value
+        await refresh()
+        try result.get()
+    }
+
     /// Asks for the password. After that, the app and Finder can change its files.
     /// Like pectin-boot, it keeps the volume out of the sidebar. Otherwise Spotlight indexes it and keeps it from being unmounted for a while.
     func mount() async {

@@ -4,11 +4,19 @@ import Carbon
 enum Restart {
     private static var system: NSAppleEventDescriptor { NSAppleEventDescriptor(bundleIdentifier: "com.apple.loginwindow") }
 
+    /// Pectin asks people to unmount BOOT first. If that fails, the Raspberry Pi keeps running. False if only the Apple menu can restart it.
+    @MainActor static func unmountAndRestart(_ boot: BootVolume) async -> Bool {
+        let isAllowed = await isAllowed()
+        await boot.unmount()
+        guard boot.problem == nil else { return true }
+        return isAllowed ? await now() : false
+    }
+
     /// macOS asks people the first time.
-    static func isAllowed() async -> Bool {
+    private static func isAllowed() async -> Bool {
         await onItsOwn { system.aeDesc.map { AEDeterminePermissionToAutomateTarget($0, AEEventClass(kCoreEventClass), AEEventID(kAERestart), true) } == noErr }
     }
-    static func now() async -> Bool {
+    private static func now() async -> Bool {
         await onItsOwn {
             let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAERestart), targetDescriptor: system, returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
             return (try? event.sendEvent(options: .noReply, timeout: 60)) != nil
