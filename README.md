@@ -8,17 +8,13 @@ Live information and the EEPROM are available on a Raspberry Pi with [Pectin](ht
 
 ---
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/window-dark.png">
-  <img src=".github/window-light.png" alt="A Raspberry Pi 5 in 3D with a name on every port, and a list of what they can do below.">
-</picture>
+<a href=".github/window-light.png#gh-light-mode-only"><img src=".github/window-light.png" alt="A Raspberry Pi 5 in 3D with a name on every port, and a list of what they can do below."></a>
+<a href=".github/window-dark.png#gh-dark-mode-only"><img src=".github/window-dark.png" alt="A Raspberry Pi 5 in 3D with a name on every port, and a list of what they can do below."></a>
 
 ## Pins
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/pins-dark.png">
-  <img src=".github/pins-light.png" alt="The header of a Raspberry Pi 5. One pin is blue, and a window next to it lists its seven functions.">
-</picture>
+<a href=".github/pins-light.png#gh-light-mode-only"><img src=".github/pins-light.png" alt="The header of a Raspberry Pi 5. One pin is blue, and a window next to it lists its seven functions."></a>
+<a href=".github/pins-dark.png#gh-dark-mode-only"><img src=".github/pins-dark.png" alt="The header of a Raspberry Pi 5. One pin is blue, and a window next to it lists its seven functions."></a>
 
 - **View the functions of a pin:** Click the pin. You also see what's using it, and whether it's on or off.
 - **Find a pin:** Enter a name, number, or signal in the search field. Matching pins light up on the board.
@@ -26,20 +22,16 @@ Live information and the EEPROM are available on a Raspberry Pi with [Pectin](ht
 
 ## Ports
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/ports-dark.png">
-  <img src=".github/ports-light.png" alt="The HDMI ports of a Raspberry Pi 5 from close up. One cable is plugged in, another one waits in front of its port.">
-</picture>
+<a href=".github/ports-light.png#gh-light-mode-only"><img src=".github/ports-light.png" alt="The HDMI ports of a Raspberry Pi 5 from close up. One cable is plugged in, another one waits in front of its port."></a>
+<a href=".github/ports-dark.png#gh-dark-mode-only"><img src=".github/ports-dark.png" alt="The HDMI ports of a Raspberry Pi 5 from close up. One cable is plugged in, another one waits in front of its port."></a>
 
 - **View a port:** Click the port in the sidebar. The board turns to it and shows the matching cable or card.
 - **Rotate the board:** Drag it. To zoom, scroll or pinch.
 
 ## EEPROM
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/eeprom-dark.png">
-  <img src=".github/eeprom-light.png" alt="The boot order as a list: microSD card, USB drive, NVMe SSD and network, each with a checkbox.">
-</picture>
+<a href=".github/eeprom-light.png#gh-light-mode-only"><img src=".github/eeprom-light.png" alt="The boot order as a list: microSD card, USB drive, NVMe SSD and network, each with a checkbox."></a>
+<a href=".github/eeprom-dark.png#gh-dark-mode-only"><img src=".github/eeprom-dark.png" alt="The boot order as a list: microSD card, USB drive, NVMe SSD and network, each with a checkbox."></a>
 
 - **Change the boot order:** Drag the disks into the order you want.
 - **Change settings:** Choose options for power, disks, network, and troubleshooting.
@@ -47,10 +39,8 @@ Live information and the EEPROM are available on a Raspberry Pi with [Pectin](ht
 
 ## Hardware and Startup
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/settings-dark.png">
-  <img src=".github/settings-light.png" alt="The Hardware page. Raspberry Pi 5 is selected, and I²C, SPI and the serial port are on.">
-</picture>
+<a href=".github/settings-light.png#gh-light-mode-only"><img src=".github/settings-light.png" alt="The Hardware page. Raspberry Pi 5 is selected, and I²C, SPI and the serial port are on."></a>
+<a href=".github/settings-dark.png#gh-dark-mode-only"><img src=".github/settings-dark.png" alt="The Hardware page. Raspberry Pi 5 is selected, and I²C, SPI and the serial port are on."></a>
 
 - **Change settings in config.txt and cmdline.txt:** Select or deselect the checkbox next to a setting.
 - **Apply settings to several models:** Select the models at the top of the Hardware page.
@@ -58,10 +48,8 @@ Live information and the EEPROM are available on a Raspberry Pi with [Pectin](ht
 
 ## Boards
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/boards-dark.png">
-  <img src=".github/boards-light.png" alt="Raspberry Pi 5, 500 and 500+ next to each other, and a Compute Module 5 that floats above its IO Board.">
-</picture>
+<a href=".github/boards-light.png#gh-light-mode-only"><img src=".github/boards-light.png" alt="Raspberry Pi 5, 500 and 500+ next to each other, and a Compute Module 5 that floats above its IO Board."></a>
+<a href=".github/boards-dark.png#gh-dark-mode-only"><img src=".github/boards-dark.png" alt="Raspberry Pi 5, 500 and 500+ next to each other, and a Compute Module 5 that floats above its IO Board."></a>
 
 Pi Utility shows the Raspberry Pi you're using. To view another model, choose it from the menu at the bottom of the sidebar. Compute Module 5 is available with and without its IO Board.
 
