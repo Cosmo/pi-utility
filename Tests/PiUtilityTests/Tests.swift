@@ -430,7 +430,7 @@ private let catalog = Catalog(kinds: try! JSONDecoder().decode([DeviceKind].self
 @Test func everySignalHasAPurpose() {
     #expect(Signals.purpose(of: "MISO", on: .spi) == "Data from the device")
     #expect(Signals.purpose(of: "DPI DE", on: .display) == "Marks the visible pixels")
-    #expect(Signals.purpose(of: "DPI D13, DSI 1 TE", on: .display) == "Color")
+    #expect(Signals.purpose(of: "DPI D13, DSI 1 TE", on: .display) == "Part of each pixel’s color")
     let header = Model.all[0].header
     for page in [Page.sound, .display, .sd] {
         for job in header.pins.flatMap(\.jobs) where job.page == page {
@@ -513,7 +513,12 @@ private let catalog = Catalog(kinds: try! JSONDecoder().decode([DeviceKind].self
     // The picture of the header in the documentation of Raspberry Pi has the same groups.
     let kinds = Dictionary(grouping: Page.pins.circles(at: Model.pi5.header), by: \.color).mapValues { $0.map(\.pin) }
     #expect(kinds == [Wire.Color.orange.parts: [1, 17], Wire.Color.red.parts: [2, 4], Wire.Color.black.parts: [6, 9, 14, 20, 25, 30, 34, 39]])
-    #expect(Page.pins.circles(at: Model.cm5.header).isEmpty && Page.sound.circles(at: Model.pi5.header).isEmpty)
+    #expect(Page.pins.circles(at: Model.cm5.header).isEmpty)
+    #expect(colors(.sound) == [12: .yellow, 35: .purple, 38: .blue, 40: .green, 39: .black])
+    #expect(colors(.sd) == [17: .red, 15: .yellow, 16: .green, 18: .blue, 22: .blue, 37: .blue, 13: .blue, 20: .black])
+    // A panel gets eight pins for each color.
+    let panel = Dictionary(grouping: Page.display.circles(at: Model.pi5.header), by: \.color).mapValues(\.count)
+    #expect(panel == [Wire.Color.red.parts: 8, Wire.Color.green.parts: 8, Wire.Color.blue.parts: 8])
     // Only black needs an edge.
     for color in [Wire.Color.red, .black, .blue, .yellow, .orange, .green, .purple] {
         #expect((Picture.Foot(place: .zero, color: color.parts).edge != color.parts) == (color == .black), "\(color)")

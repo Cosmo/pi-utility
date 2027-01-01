@@ -61,6 +61,9 @@ enum Page: String, CaseIterable, Identifiable {
         case .spi: [Wire(10, "MOSI", .green), Wire(9, "MISO", .blue), Wire(11, "SCLK", .yellow), Wire(8, "CE0", .purple), Wire(7, "CE1", .purple)]
         // The Raspberry Pi Debug Probe calls its orange wire TX. That is its own TX, so it goes to RX here.
         case .serial: [Wire(pin: 6, "Ground", .black), Wire(14, "TX", .yellow), Wire(15, "RX", .orange)]
+        // Sound and SD cards have no standard either. The colors mean the same as for SPI: a clock is yellow, data to the device green, and data from it or both ways blue.
+        case .sound: [Wire(18, "SCLK", .yellow), Wire(19, "WS", .purple), Wire(20, "SDI0", .blue), Wire(21, "SDO0", .green), Wire(pin: 39, "Ground", .black)]
+        case .sd: [Wire(pin: 17, "3.3 V", .red), Wire(22, "CLK", .yellow), Wire(23, "CMD", .green), Wire(24, "DAT0", .blue), Wire(25, "DAT1", .blue), Wire(26, "DAT2", .blue), Wire(27, "DAT3", .blue), Wire(pin: 20, "Ground", .black)]
         case .pwm: [Wire(12, "PWM 0"), Wire(13, "PWM 1"), Wire(18, "PWM 2"), Wire(19, "PWM 3")]
         case .clock: [Wire(4, "Clock 0"), Wire(5, "Clock 1"), Wire(6, "Clock 2"), Wire(18, "Clock 1"), Wire(20, "Clock 0"), Wire(21, "Clock 1")]
         case .powerPins: HeaderPin.all.compactMap { pin in pin.kind.map { Wire(pin: pin.id, pin.name, $0) } }
@@ -69,8 +72,15 @@ enum Page: String, CaseIterable, Identifiable {
     }
     /// The colors of the wires at a header.
     func colors(at header: Header40) -> [(pin: Int, color: SIMD4<Float>)] {
-        wires.compactMap { wire in wire.color.flatMap { color in header.pin(of: wire).map { ($0.id, color.parts) } } }
+        if self == .display { return header.pins.compactMap { pin in panelColor(of: pin).map { (pin.id, $0.parts) } } }
+        return wires.compactMap { wire in wire.color.flatMap { color in header.pin(of: wire).map { ($0.id, color.parts) } } }
     }
+    /// The color that a pin sends to a display panel, with 24 bits for each pixel.
+    func panelColor(of pin: HeaderPin) -> Wire.Color? {
+        guard self == .display, let gpio = pin.gpio else { return nil }
+        return switch gpio { case 4...11: .blue; case 12...19: .green; case 20...27: .red; default: nil }
+    }
+    var hasColors: Bool { self == .display || wires.contains { $0.color != nil } }
     /// Every pin with a circle at its foot.
     func circles(at header: Header40) -> [(pin: Int, color: SIMD4<Float>)] {
         self == .pins ? header.pins.compactMap { pin in pin.kind.map { (pin.id, $0.parts) } } : colors(at: header)
@@ -95,7 +105,8 @@ enum Page: String, CaseIterable, Identifiable {
         default: ""
         }
     }
-    var isSupported: Bool { !isOnHeader || self == .pins || !wires.isEmpty }
+    var isSupported: Bool { !isOnHeader || self == .pins || self != .sd && !wires.isEmpty }
+
 
     var about: String {
         switch self {
@@ -103,9 +114,9 @@ enum Page: String, CaseIterable, Identifiable {
         case .spi: "Connect displays, memory chips, and card readers that need more speed. SPI devices can’t be detected automatically. For a second connection, use GPIO 19 to 21 and any available pin to select the device. Wire colors may vary."
         case .serial: "Exchange data with another computer or a module over two wires, plus ground. Apps can use it at /dev/cu.uart0. The colors match the Raspberry Pi Debug Probe."
         case .pwm: "Dim lights, move servos, and control the speed of motors."
-        case .sound: "Connect digital amplifiers, speakers, and microphones."
-        case .display: "Connect a display panel without HDMI. This uses most of the pins."
-        case .sd: "Connect a second SD card."
+        case .sound: "Connect a sound card, a digital amplifier, or microphones. Wire colors may vary."
+        case .display: "Connect a display panel without HDMI. This uses most of the pins. With 24-bit color, each one sends a part of the red, green, or blue in the picture."
+        case .sd: "Connect a second SD card. Wire colors may vary."
         case .clock: "Provides a steady timing signal for other chips, from 1 kHz to 25 MHz. Pins that share a clock can’t be used at the same time."
         case .powerPins: "Power sensors and other devices. You can also power your Raspberry Pi through the 5 V pins."
         case .pio: "Run small programs that control pins with precise timing."

@@ -370,9 +370,9 @@ struct JobPins: View {
                 } else if page != .pio, page != .powerPins {
                     TableColumn("Signal") { Text(signal($0)).foregroundStyle(.secondary) }.width(180)
                 }
-                if page.wires.contains(where: { $0.color != nil }) {
-                    TableColumn("Wire") { pin in
-                        if let color = page.wire(at: pin)?.color {
+                if page.hasColors {
+                    TableColumn(page == .display ? "Color" : "Wire") { pin in
+                        if let color = page.panelColor(of: pin) ?? page.wire(at: pin)?.color {
                             HStack(spacing: 5) {
                                 WireDot(color: color)
                                 Text(color.rawValue.capitalized).foregroundStyle(.secondary)

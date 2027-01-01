@@ -225,7 +225,7 @@ final class Motion: @unchecked Sendable {
         let scene = state.scene
         fade(&state.rings, scene.light, scene.lit.union(scene.hovered.map { [$0] } ?? []))
         fade(&state.frames, { scene.litParts.contains($0) ? 1 : $0 == scene.hoveredPart ? 0.7 : 0 }, scene.litParts.union(scene.hoveredPart.map { [$0] } ?? []))
-        fade(&state.wires, { $0 == scene.page ? 1 : 0 }, scene.page.wires.isEmpty && scene.page != .pins ? [] : [scene.page])
+        fade(&state.wires, { $0 == scene.page ? 1 : 0 }, scene.page.wires.isEmpty && !scene.page.hasColors && scene.page != .pins ? [] : [scene.page])
         let isCalm = (state.shot - state.goal).magnitudeSquared < 0.05, calm = max(0, min(1, state.calm + (isCalm ? time : -time) * 5))
         if calm != state.calm { state.calm = calm; moved = true }
         return moved
@@ -298,7 +298,7 @@ final class Motion: @unchecked Sendable {
             }
         }
         // Where the feet show the color of the wire, the pins stay gold and only get brighter.
-        let gold = state.wires.reduce(0) { max($0, $1.key.wires.contains { $0.color != nil } ? $1.value : 0) }
+        let gold = state.wires.reduce(0) { max($0, $1.key.hasColors ? $1.value : 0) }
         let tint = simd_mix(state.colors.tint, Wire.gold, SIMD4(repeating: Float(gold)))
         let marks = names.marks(scene, shot, camera, rings: state.rings, frames: state.frames, wires: state.wires, calm: state.calm, scale: state.scale, colors: state.colors)
         return Picture(camera: camera.tall(Shot.tallest), items: items, exposure: model.exposure, header: model.header, pins: state.rings, tint: tint, table: model.table, ground: ground, light: light, feet: feet, marks: marks, height: shot.area, top: shot.top, bottom: shot.bottom)
