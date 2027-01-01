@@ -16,6 +16,7 @@ struct ChipPage: View {
             Picker("Settings", selection: $tab) { ForEach(ChipSetting.Tab.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 4).padding(.bottom, 8)
             Form {
                 if tab == .startup { order }
+                if tab == .versions { VersionRows(chip: chip) { isApplying = chip.canApply } }
                 ForEach(ChipSetting.groups.filter { $0.tab == tab }, id: \.name) { group in
                     let settings = group.settings.filter { $0.fits(chip.model.id) }
                     Section(group.name == "microSD Card" && chip.model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : group.name) { ForEach(settings) { row($0, isIndented: settings.contains(where: \.isToggle)) } }
@@ -267,6 +268,99 @@ private struct OrderList: View {
     }
 }
 
+/// The versions that Raspberry Pi offers. Choosing one is a change like any other.
+private struct VersionRows: View {
+    let chip: ChipSettings, apply: () -> Void
+    private let releases = EEPROMReleases.shared
+    @State private var showsAll = false
+    @State private var info: String?
+
+    private var shown: [EEPROMRelease] {
+        let oldest = EEPROMRelease.oldest(for: chip.model.id, memory: ProcessInfo.processInfo.physicalMemory)
+        return releases.all.filter { [chip.version, chip.target].contains($0.version) || $0.id >= oldest && (showsAll || $0.isRecommended) }
+    }
+
+    var body: some View {
+        if let newest = releases.recommended?.version, let version = chip.savedTarget {
+            let isNew = newest.time > version.time
+            Section {
+                HStack(spacing: 10) {
+                    Image(systemName: isNew ? "arrow.down.circle.fill" : "checkmark.circle.fill").font(.system(size: 24)).foregroundStyle(isNew ? AnyShapeStyle(.tint) : AnyShapeStyle(.green)).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(isNew ? "Update Available" : "Up to Date")
+                        Text((isNew ? newest : version).words).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 12)
+                    if isNew { Button("Update…") { chip.target = newest; apply() } }
+                }
+            }
+        }
+        Section {
+            // Without the list, or a version of one’s own.
+            if let version = chip.version, releases.release(version) == nil { row(version, nil) }
+            ForEach(shown) { row($0.version, $0) }
+            if releases.isLoading { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking for versions…").foregroundStyle(.secondary) } }
+            if releases.isOffline {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) { Text("The versions couldn’t be loaded."); Text("Check your internet connection.").font(.subheadline).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button("Try Again") { Task { await releases.load(from: chip.world.source) } }
+                }
+            }
+        } header: {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Versions")
+                    Text("Choose a newer or older version. Your settings stay the same.").font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Picker("Show", selection: $showsAll) { Text("Recommended").tag(false); Text("All").tag(true) }.labelsHidden().fixedSize().disabled(releases.all.isEmpty)
+            }
+        }
+        .task { await releases.load(from: chip.world.source) }
+    }
+
+    private func row(_ version: EEPROMUpdate.Version, _ release: EEPROMRelease?) -> some View {
+        let isOn = chip.target == version, newest = releases.recommended?.version
+        return HStack(spacing: 10) {
+            Button { chip.target = version } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: isOn ? "largecircle.fill.circle" : "circle").font(.system(size: 15)).foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(version.words)
+                        if let title = release?.title { Text(title).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail) }
+                    }
+                    Spacer(minLength: 12)
+                    Text(version == chip.version ? "Installed" : version == newest ? "Recommended" : newest.map { version.time > $0.time } ?? false ? "Early Version" : "").foregroundStyle(.secondary).fixedSize()
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+            Button("About \(version.words)", systemImage: "info.circle") { info = info == version.day ? nil : version.day }.labelStyle(.iconOnly).buttonStyle(.borderless).font(.system(size: 15))
+                .popover(isPresented: Binding { info == version.day } set: { if !$0, info == version.day { info = nil } }, arrowEdge: .trailing) { details(version, release) }
+        }
+    }
+
+    private func details(_ version: EEPROMUpdate.Version, _ release: EEPROMRelease?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(version.words).font(.headline)
+            if let release, let newest = releases.recommended {
+                Text(release == newest ? "Raspberry Pi recommends this version." : release.version.time > newest.version.time ? "Raspberry Pi doesn’t recommend this version for everyone yet." : release.isRecommended ? "Raspberry Pi recommended this version until a newer one came out." : "Raspberry Pi never recommended this version for everyone.").fixedSize(horizontal: false, vertical: true)
+            }
+            if let title = release?.title, let notes = release?.notes {
+                Divider().padding(.vertical, 4)
+                Text("What’s new, from Raspberry Pi:").font(.subheadline).foregroundStyle(.secondary)
+                ScrollView { Text(notes.isEmpty ? title : notes).font(.system(size: 11.5)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: 260).fixedSize(horizontal: false, vertical: true)
+            }
+            Divider().padding(.vertical, 4)
+            Text("pieeprom-\(version.day).bin, \(version.code)").font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+        }
+        .padding(16).frame(width: 380, alignment: .leading).background { Color(nsColor: .windowBackgroundColor).padding(-20) }
+    }
+}
+
+extension EEPROMUpdate.Version { var words: String { time.formatted(.dateTime.year().month(.wide).day()) } }
+
 /// Shows what changes, and what to have ready.
 struct ChipSheet: View {
     let chip: ChipSettings
@@ -276,10 +370,12 @@ struct ChipSheet: View {
     @State private var problem: (title: String, reason: String)?
     @Environment(\.dismiss) private var dismiss
     @State private var lines: [StartupChange]
+    private let needsDownload: Bool, keepsVersion: Bool
     /// They stay on the sheet until it has closed.
     init(chip: ChipSettings) {
         self.chip = chip
         _changes = State(initialValue: chip.changes)
+        (needsDownload, keepsVersion) = (chip.needsDownload, chip.target == chip.savedTarget)
         _lines = State(initialValue: StartupChange.all(from: chip.saved.text, to: chip.now.text, of: .config))
     }
 
@@ -305,23 +401,24 @@ struct ChipSheet: View {
                         }
                     }
                     .background(.primary.opacity(0.04), in: .rect(cornerRadius: 8))
-                    DisclosureGroup("Show Details", isExpanded: $showsLines) {
+                    if !lines.isEmpty { DisclosureGroup("Show Details", isExpanded: $showsLines) {
                         VStack(spacing: 0) { ForEach(lines) { line($0) } }
                             .padding(.vertical, 5).background(.primary.opacity(0.04), in: .rect(cornerRadius: 8)).padding(.top, 8).foregroundStyle(.primary)
                     }
-                    .foregroundStyle(.secondary).padding(.top, 12)
+                    .foregroundStyle(.secondary).padding(.top, 12) }
                 }
             }
             .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 340).fixedSize(horizontal: false, vertical: true).padding(.top, 18)
             VStack(alignment: .leading, spacing: 12) {
                 warning("Keep the power connected during the restart.", "If it’s interrupted, your Raspberry Pi may not start until you use a rescue card. To make one, choose Misc utility images in Raspberry Pi Imager.")
+                ForEach(goingBack, id: \.title) { warning($0.title, $0.reason) }
                 // The chip doesn’t tell whether it has one.
                 if chip.saved["HTTP_HOST"] != nil { warning("Your own public key will be removed.", "If you added one for your server, add it again after the restart.") }
             }
             .padding(.top, 18)
             HStack {
-                if chip.isBusy { ProgressView().controlSize(.small); Text(boot.isBusy ? "Saving the changes…" : "Downloading from Raspberry Pi…").foregroundStyle(.secondary) } else if let version = chip.version {
-                    Text("Your version stays the same: \(version.time.formatted(.dateTime.year().month(.wide).day())).\nThe app downloads it from Raspberry Pi (2 MB).").font(.subheadline).foregroundStyle(.secondary).fixedSize()
+                if chip.isBusy { ProgressView().controlSize(.small); Text(boot.isBusy || !needsDownload ? "Saving the changes…" : "Downloading from Raspberry Pi…").foregroundStyle(.secondary) } else if let target = chip.target {
+                    Text((keepsVersion ? "Your version stays the same: \(target.words)." : "Your settings stay the same.") + (needsDownload ? "\nThe app downloads 2 MB from Raspberry Pi." : "")).font(.subheadline).foregroundStyle(.secondary).fixedSize()
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -331,6 +428,16 @@ struct ChipSheet: View {
         }
         .padding(22).frame(width: 580).interactiveDismissDisabled(chip.isBusy)
         .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(problem?.reason ?? "") }
+    }
+
+    /// What people can lose with an older version.
+    private var goingBack: [(title: String, reason: String)] {
+        guard !keepsVersion, chip.isOlder, let target = chip.target, let version = chip.version else { return [] }
+        var all: [(title: String, reason: String)] = []
+        let releases = EEPROMReleases.shared
+        if let old = releases.release(target)?.level, let new = releases.release(version)?.level, old < new { all.append(("This version may not work with newer boards.", "Your Raspberry Pi may keep the version it has, or need the rescue card to start.")) }
+        if target.day < EEPROMUpdate.firstWithDeepSleep, version.day >= EEPROMUpdate.firstWithDeepSleep { all.append(("Deep sleep in macOS isn’t available with this version.", "It needs the version from December 2, 2026 or later.")) }
+        return all
     }
 
     private func warning(_ title: String, _ reason: String) -> some View {

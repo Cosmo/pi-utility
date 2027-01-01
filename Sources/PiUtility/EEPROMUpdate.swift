@@ -13,24 +13,48 @@ enum EEPROMUpdate {
     }
 
     /// The software on the chip, from “2026/12/02 07:14:07 version 8f766213… (release)”.
-    struct Version: Equatable, Sendable {
+    struct Version: Codable, Equatable, Sendable {
         let day: String, time: Date, code: String
+        init(day: String, time: Date, code: String) { (self.day, self.time, self.code) = (day, time, code) }
         init?(_ text: String) {
             guard let time = EEPROM.date(text), let code = text.firstMatch(of: /version ([0-9a-f]{8})/)?.output.1 else { return nil }
             (day, self.time, self.code) = (String(text.prefix(10)).replacing("/", with: "-"), time, String(code))
         }
+        /// A file can have the day after its build in its name, which the chip doesn’t know.
+        static func == (one: Self, other: Self) -> Bool { one.code == other.code && one.time == other.time }
+        fileprivate var nextDay: String { time.addingTimeInterval(86_400).formatted(.iso8601.year().month().day()) }
     }
+
+    /// Pectin needs it, see its `docs/sleep.md`.
+    static let firstWithDeepSleep = "2026-12-02"
 
     // MARK: Software
 
     static let source = URL(string: "https://raw.githubusercontent.com/raspberrypi/rpi-eeprom/master/firmware-2712/")!
 
-    /// The same version that is on the chip, because its settings can only be replaced together with it.
-    static func software(_ version: Version, from source: URL = source) async throws(Problem) -> EEPROMImage {
+    /// Settings can only be replaced together with the software, even if its version stays. So the app keeps what it once downloaded.
+    static func software(_ version: Version, from source: URL = source, store: URL?) async throws(Problem) -> EEPROMImage {
+        if let image = stored(version, in: store) { return image }
+        let image = try await download(version, from: source)
+        if let store {
+            try? FileManager.default.createDirectory(at: store, withIntermediateDirectories: true)
+            try? image.data.write(to: place(of: version, in: store), options: .atomic)
+        }
+        return image
+    }
+    /// Where macOS can delete it if space runs out.
+    static let store = URL.cachesDirectory.appending(path: "local.pi-utility/EEPROM")
+    private static func place(of version: Version, in store: URL) -> URL { store.appending(path: "pieeprom-\(version.code).bin") }
+    static func stored(_ version: Version, in store: URL?) -> EEPROMImage? {
+        guard let store, let data = try? Data(contentsOf: place(of: version, in: store)), let image = try? EEPROMImage(data), image.version == version.code, image.date == version.time else { return nil }
+        return image
+    }
+
+    private static func download(_ version: Version, from source: URL) async throws(Problem) -> EEPROMImage {
         // Raspberry Pi moves older versions from one folder to the next.
-        for folder in ["latest", "default", "old/latest", "old/default"] {
+        for day in [version.day, version.nextDay] { for folder in ["latest", "default", "old/latest", "old/default"] {
             let data: Data, answer: URLResponse
-            do { (data, answer) = try await URLSession.shared.data(from: source.appending(path: "\(folder)/pieeprom-\(version.day).bin")) } catch let error as URLError {
+            do { (data, answer) = try await URLSession.shared.data(from: source.appending(path: "\(folder)/pieeprom-\(day).bin")) } catch let error as URLError {
                 if error.code == .fileDoesNotExist { continue }
                 throw error.code == .cancelled ? .cancelled : .offline
             } catch { throw .offline }
@@ -39,7 +63,7 @@ enum EEPROMUpdate {
             // Another one from the same day.
             guard image.version == version.code, image.date == version.time else { continue }
             return image
-        }
+        } }
         throw .notFound
     }
 
@@ -100,13 +124,13 @@ enum EEPROMUpdate {
     // MARK: After the restart
 
     /// What the app put on the volume, until it knows what became of it.
-    struct Record: Codable, Equatable { let settings: String, checksum: String, start: String }
+    struct Record: Codable, Equatable { let settings: String, checksum: String, start: String; var version: Version? }
     enum State: Equatable { case nothing, waiting(String), failed(String) }
 
-    static func state(of record: Record?, settings: String, start: String) -> State {
+    static func state(of record: Record?, settings: String, version: Version?, start: String) -> State {
         guard let record else { return .nothing }
         if record.start == start { return .waiting(record.settings) }
-        return isSame(record.settings, settings) ? .nothing : .failed(record.settings)
+        return isSame(record.settings, settings) && (record.version == nil || record.version == version) ? .nothing : .failed(record.settings)
     }
     static func isSame(_ one: String, _ other: String) -> Bool {
         func lines(_ text: String) -> [String] { text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }

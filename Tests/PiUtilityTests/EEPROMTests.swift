@@ -146,7 +146,7 @@ private func package(_ settings: String = text, code: String = "8f766213", time:
 /// A chip, a boot volume, and Raspberry Pi’s server, all in one folder.
 @MainActor private final class Bench {
     let place = FileManager.default.temporaryDirectory.appending(path: "chip-\(UUID().uuidString)"), memory: UserDefaults, name = "chip-\(UUID().uuidString)"
-    var chip = text, start = "1", last = 0
+    var chip = text, version = "2026/12/02 07:14:07 version 8f766213abc (release)", start = "1", last = 0
     var boot: URL { place.appending(path: "BOOT") }
     var upd: URL { boot.appending(path: "pieeprom.upd") }
     var sig: URL { boot.appending(path: "pieeprom.sig") }
@@ -158,9 +158,9 @@ private func package(_ settings: String = text, code: String = "8f766213", time:
     }
     func close() { try? FileManager.default.removeItem(at: place); memory.removePersistentDomain(forName: name) }
 
-    func settings(version: String = "2026/12/02 07:14:07 version 8f766213abc (release)") -> ChipSettings {
-        let boot = boot
-        return ChipSettings(chip, version: version, model: Model.named("pi5")!, start: .usb, world: .init(source: place, start: start, memory: memory, folder: { boot }, change: { work async throws(EEPROMUpdate.Problem) in try work(boot) }))
+    func settings(version: String? = nil) -> ChipSettings {
+        let boot = boot, version = version ?? self.version
+        return ChipSettings(chip, version: version, model: Model.named("pi5")!, start: .usb, world: .init(source: place, store: place.appending(path: "store"), start: start, memory: memory, folder: { boot }, change: { work async throws(EEPROMUpdate.Problem) in try work(boot) }))
     }
     /// What the chip does when the Raspberry Pi starts. It takes the files only if they belong together and are newer than the last ones.
     func restart() throws {
@@ -168,7 +168,9 @@ private func package(_ settings: String = text, code: String = "8f766213", time:
         guard let data = try? Data(contentsOf: upd), let signature = try? String(contentsOf: sig, encoding: .utf8) else { return }
         let lines = signature.split(separator: "\n"), time = lines.count > 1 ? Int(lines[1].dropFirst(4)) ?? 0 : 0
         guard lines[0] == EEPROMImage.checksum(of: data), time > last, lines[2] == "target-soc: 2712" else { return }
-        (chip, last) = (String(decoding: try #require(try EEPROMImage(data)["bootconf.txt"]), as: UTF8.self), time)
+        let image = try EEPROMImage(data)
+        (chip, last) = (String(decoding: try #require(image["bootconf.txt"]), as: UTF8.self), time)
+        version = "\(image.date!.formatted(.verbatim("\(year: .defaultDigits)/\(month: .twoDigits)/\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits)", timeZone: .gmt, calendar: .init(identifier: .gregorian)))) version \(image.version!) (release)"
     }
     var files: [String] { ((try? FileManager.default.contentsOfDirectory(atPath: boot.path)) ?? []).sorted() }
 }
@@ -302,4 +304,130 @@ private func setting(_ key: String) -> ChipSetting { ChipSetting.groups.flatMap(
     chip.restoreDefaults()
     chip.revert()
     #expect(chip.now.text == other)
+}
+
+// MARK: Versions
+
+@Test func readsTheVersionsOfRaspberryPi() {
+    let list = """
+    # version   build_epoch  fw_git_hash  release  mfg_ver
+    2026-12-02  1796195647   8f766213     default  3
+    2026-12-15  1797351855   1b63b74c     latest   3
+    2026-04-27  1777248418   c2a7b9d3     old      
+    2025-01-22  1737504000   0aa1bb2c     old
+    broken line
+    """
+    let notes = """
+    # Notes
+    ## 2026-12-15: Wake for suspend on CEC <Routing Change> (latest)
+    * 2712: One
+      more
+      and more
+    ## 2026-12-02: Promote pieeprom-2026-12-02 to the default release (default)
+    ## 2026-12-02: 2712: Fix an intermittent hang (latest)
+    * Two
+    2026-04-27: HTTP: Improve it (latest)
+    * Three
+    ## 2025-02-01: Promote 2025-01-22 to the default release (default)
+    """
+    let all = EEPROMRelease.all(list: list, notes: notes)
+    #expect(all.map(\.id) == ["2026-12-15", "2026-12-02", "2026-04-27", "2025-01-22"])
+    #expect(all.map(\.isRecommended) == [false, true, false, true] && all.map(\.level) == [3, 3, 0, 0])
+    #expect(all.map(\.title) == ["Wake for suspend on CEC <Routing Change>", "Fix an intermittent hang", "HTTP: Improve it", nil])
+    #expect(all[0].notes == "• One\nmore and more" && all[1].notes == "• Two" && all[2].notes == "• Three")
+    #expect(all[1].version == EEPROMUpdate.Version("2026/12/02 07:14:07 version 8f766213abc (release)"))
+    for line in ["## 2025-02-01: Promote 2025-01-22 to default release (default)", "## 2025-02-01: Promote the 2025-01-22 release to default (default)", "## 2025-01-22: Fix it (default) (automatic update)"] {
+        #expect(EEPROMRelease.all(list: list, notes: line).filter { $0.id == "2025-01-22" }.map(\.isRecommended) == [true])
+    }
+    #expect(EEPROMRelease.oldest(for: "pi5", memory: 8 << 30) == "2024-07-30" && EEPROMRelease.oldest(for: "pi5", memory: 16 << 30) == "2025-01-13" && EEPROMRelease.oldest(for: "pi500plus", memory: 16 << 30) == "2025-09-23")
+    #expect(EEPROMRelease.all(list: "<html>Not found</html>", notes: "").isEmpty)
+}
+
+@MainActor @Test func changesTheVersionAndKeepsTheSettings() async throws {
+    let bench = try Bench()
+    defer { bench.close() }
+    let old = EEPROMUpdate.Version(day: "2026-04-27", time: Date(timeIntervalSince1970: 1_777_248_418), code: "c2a7b9d3")
+    try package(code: old.code, time: 1_777_248_418).write(to: bench.place.appending(path: "latest/pieeprom-2026-04-27.bin"))
+    var chip = bench.settings()
+    let first = chip.version
+    chip.target = old
+    #expect(chip.canApply && chip.isOlder && chip.needsDownload && chip.changes.map(\.about) == ["Older version"])
+    chip.revert()
+    #expect(!chip.isChanged)
+    // Together with a setting.
+    chip.target = old
+    chip.set(setting("HDMI_DELAY"), to: "0")
+    let goal = chip.now.text
+    try await chip.apply()
+    #expect(chip.state == .waiting(goal) && !chip.isChanged)
+    chip = bench.settings()
+    #expect(chip.target == old && !chip.isChanged)
+    try bench.restart()
+    chip = bench.settings()
+    await chip.check()
+    #expect(chip.state == .nothing && chip.version == old && bench.chip == goal && bench.files.isEmpty)
+    // And forward again, without a setting. The chip needs a newer time, which takes a second.
+    bench.last = 0
+    chip.target = first
+    #expect(!chip.isOlder && chip.changes.map(\.about) == ["Newer version"])
+    try await chip.apply()
+    try bench.restart()
+    chip = bench.settings()
+    #expect(chip.state == .nothing && chip.version == first && bench.chip == goal)
+}
+
+/// A board can refuse an older version, and then its settings are the same as before.
+@MainActor @Test func noticesThatTheVersionStayed() async throws {
+    let bench = try Bench()
+    defer { bench.close() }
+    let old = EEPROMUpdate.Version(day: "2026-04-27", time: Date(timeIntervalSince1970: 1_777_248_418), code: "c2a7b9d3")
+    try package(code: old.code, time: 1_777_248_418).write(to: bench.place.appending(path: "latest/pieeprom-2026-04-27.bin"))
+    var chip = bench.settings()
+    chip.target = old
+    try await chip.apply()
+    bench.start = "2"
+    chip = bench.settings()
+    #expect(chip.state == .failed(text) && chip.target == chip.version)
+    chip.finishFailure(tryAgain: true)
+    #expect(chip.target == old && chip.canApply)
+    chip.revert()
+    #expect(chip.target == chip.version && !chip.isChanged)
+    // Choosing it and cancelling leaves nothing either.
+    chip.target = old
+    try await chip.apply()
+    try await chip.cancel()
+    #expect(chip.state == .nothing && chip.target == chip.version && bench.files.isEmpty)
+}
+
+@MainActor @Test func downloadsEveryVersionOnlyOnce() async throws {
+    let bench = try Bench()
+    defer { bench.close() }
+    var chip = bench.settings()
+    chip.set(setting("HDMI_DELAY"), to: "0")
+    #expect(chip.needsDownload)
+    try await chip.apply()
+    try bench.restart()
+    try FileManager.default.removeItem(at: bench.place.appending(path: "latest"))
+    chip = bench.settings()
+    chip.set(setting("HDMI_DELAY"), to: "4")
+    #expect(!chip.needsDownload)
+    bench.last = 0
+    try await chip.apply()
+    try bench.restart()
+    #expect(bench.chip == chip.saved.text)
+    // A damaged file counts as none.
+    let store = bench.place.appending(path: "store"), file = try #require(try FileManager.default.contentsOfDirectory(at: store, includingPropertiesForKeys: nil).first)
+    try Data("no".utf8).write(to: file)
+    #expect(bench.settings().needsDownload)
+}
+
+/// The chip knows only the day of the build.
+@MainActor @Test func findsAFileThatIsNamedAfterTheNextDay() async throws {
+    let bench = try Bench()
+    defer { bench.close() }
+    try FileManager.default.moveItem(at: bench.place.appending(path: "latest/pieeprom-2026-12-02.bin"), to: bench.place.appending(path: "latest/pieeprom-2026-12-03.bin"))
+    let chip = bench.settings()
+    chip.set(setting("HDMI_DELAY"), to: "0")
+    try await chip.apply()
+    #expect(bench.files.count == 2)
 }

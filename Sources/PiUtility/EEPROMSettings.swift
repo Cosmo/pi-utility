@@ -62,7 +62,7 @@ struct ChipSetting: Identifiable, Sendable {
 
     // MARK: All of them
 
-    enum Tab: String, CaseIterable, Identifiable, Sendable { case startup = "Startup", disks = "Disks", network = "Network", trouble = "Troubleshooting"; var id: Self { self } }
+    enum Tab: String, CaseIterable, Identifiable, Sendable { case startup = "Startup", disks = "Disks", network = "Network", trouble = "Troubleshooting", versions = "Versions"; var id: Self { self } }
     static let known = Set(groups.flatMap(\.settings).map(\.key)).union(["BOOT_ORDER"])
     private static let retries: Control = .choice([.init(value: "0", word: "Never"), .init(value: "1", word: "Once"), .init(value: "2", word: "2 times"), .init(value: "3", word: "3 times"), .init(value: "5", word: "5 times"), .init(value: "10", word: "10 times"), .init(value: "-1", word: "Always")])
     private static let modules: Set = ["cm5", "cm5io"], boards: Set = ["pi5", "pi500", "pi500plus"]
