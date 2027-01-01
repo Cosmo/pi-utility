@@ -7,19 +7,48 @@ See what every pin and port of your Raspberry Pi can do, and choose how it start
   <img src=".github/window-light.png" alt="A Raspberry Pi 5 in 3D with a name on every port, and a list of what they can do below.">
 </picture>
 
-## Pins and ports
+## Pins
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/pins-dark.png">
+  <img src=".github/pins-light.png" alt="The header of a Raspberry Pi 5. One pin is blue, and a window next to it lists its seven functions.">
+</picture>
 
 - **Click a pin** to see its jobs, which program uses it, and whether it has voltage.
 - **Search** for a name, a number or a signal such as SDA. The pins light up on the board.
-- **Choose a port.** The board turns to it, and the right cable or card slides in.
-- **Drag the board** to see it from every side. Scroll or pinch to get closer.
 - **Connect an I²C device.** It appears with its name.
 
-## Startup
+## Ports
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/ports-dark.png">
+  <img src=".github/ports-light.png" alt="The HDMI ports of a Raspberry Pi 5 from close up. One cable is plugged in, another one waits in front of its port.">
+</picture>
+
+- **Choose a port.** The board turns to it, and the right cable or card slides in.
+- **Drag the board** to see it from every side. Scroll or pinch to get closer.
+
+## EEPROM
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/eeprom-dark.png">
+  <img src=".github/eeprom-light.png" alt="The boot order as a list: microSD card, USB drive, NVMe SSD and network, each with a checkbox.">
+</picture>
 
 - **Boot order.** Drag the disks into the order that your Raspberry Pi tries them.
-- **EEPROM.** Change its settings, update it, or go back to an older version.
-- **Hardware and startup settings.** Everything in plain words, with a checkbox for each. You see what changes before you save, and can keep a backup.
+- **Settings.** Choose how the bootloader uses power, disks and the network.
+- **Versions.** Update the EEPROM, or go back to an older version. Your settings stay.
+
+## Hardware and startup
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/settings-dark.png">
+  <img src=".github/settings-light.png" alt="The Hardware page. Raspberry Pi 5 is selected, and I²C, SPI and the serial port are on.">
+</picture>
+
+- **Plain words.** The settings in config.txt and cmdline.txt, with a checkbox for each.
+- **One or several boards.** Choose which models a change is for.
+- **Safe to try.** You see what changes before you save, and can keep a backup.
 
 ## Boards
 
