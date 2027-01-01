@@ -37,3 +37,16 @@ struct MenuButton: NSViewRepresentable {
         @objc private func choose() { run() }
     }
 }
+
+/// What people see below it: the value, and a symbol like the one of a pop-up button.
+struct PopUpLabel: View {
+    let value: String
+    var isOn = true
+    var body: some View {
+        HStack(spacing: 7) {
+            Text(value)
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9.5, weight: .semibold)).frame(width: 19, height: 19).background(.primary.opacity(isOn ? 0.08 : 0.04), in: .circle)
+        }
+        .opacity(isOn ? 1 : 0.35).accessibilityHidden(true)
+    }
+}

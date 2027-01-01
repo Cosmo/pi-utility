@@ -72,14 +72,8 @@ struct ChipPage: View {
         switch setting.control {
         case .toggle: EmptyView()
         case .choice(let choices):
-            Picker(setting.name, selection: change) {
-                ForEach(choices, id: \.value) { choice in
-                    if choice.value == "0", setting.key == "SDRAM_BANKLOW" { Divider() }
-                    VStack { Text(choice.word); if let hint = choice.hint { Text(hint) } }.tag(choice.value)
-                }
-                if !choices.contains(where: { $0.value == value }) { Divider(); Text(value).tag(value) }
-            }
-            .labelsHidden().fixedSize()
+            // A picker leaves out the notes below the names.
+            PopUpLabel(value: setting.word(value)).overlay { MenuButton(label: setting.name, value: setting.word(value)) { menu(choices, value, setting) } }
         case .number(let range, let unit, let scale): NumberField(name: setting.name, value: change, range: range, unit: unit, scale: scale)
         case .text(let empty, _): TextField(setting.name, text: change, prompt: Text(empty)).labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 210)
         case .flags(let flags):
@@ -95,6 +89,13 @@ struct ChipPage: View {
                 Button("Choose…", action: chooseCertificate)
             }
         }
+    }
+
+    private func menu(_ choices: [ChipSetting.Choice], _ now: String, _ setting: ChipSetting) -> NSMenu {
+        let menu = NSMenu()
+        for choice in choices { menu.addItem(MenuButton.Item(choice.word, choice.hint, isOn: choice.value == now) { chip.set(setting, to: choice.value) }) }
+        if !choices.contains(where: { $0.value == now }) { menu.addItem(.separator()); menu.addItem(MenuButton.Item(now, isOn: true) {}) }
+        return menu
     }
 
     private func warning(_ setting: ChipSetting, _ value: String) -> String? {

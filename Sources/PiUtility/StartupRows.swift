@@ -66,7 +66,7 @@ struct StartupRows: View {
             if let remark = remark(all, on) { ViewThatFits(in: .horizontal) { ForEach(remark, id: \.self) { Text($0).lineLimit(1).fixedSize() } }.foregroundStyle(.secondary) }
             if !choices.isEmpty {
                 let shown = values.count > 1 ? "Multiple Values" : plain.word(value)
-                popUp(shown, isOn: !on.isEmpty).overlay {
+                PopUpLabel(value: shown, isOn: !on.isEmpty).overlay {
                     if !on.isEmpty { MenuButton(label: plain.name, value: shown) { menu(choices, values.count == 1 ? value : nil, setting, sections) } }
                 }
             } else if !setting.isSwitch, !setting.isCurve, setting.file == .config, !on.isEmpty { Text(values.count > 1 ? "Multiple Values" : plain.word(value)).foregroundStyle(.secondary) }
@@ -98,13 +98,6 @@ struct StartupRows: View {
     }
     private func goal(_ sections: [StartupSection]) -> Set<StartupSection> { documents.target.map { [$0] } ?? Set(sections) }
 
-    private func popUp(_ value: String, isOn: Bool) -> some View {
-        HStack(spacing: 7) {
-            Text(value)
-            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9.5, weight: .semibold)).frame(width: 19, height: 19).background(.primary.opacity(isOn ? 0.08 : 0.04), in: .circle)
-        }
-        .opacity(isOn ? 1 : 0.35).accessibilityHidden(true)
-    }
     private func menu(_ choices: [String], _ now: String?, _ setting: StartupSetting, _ sections: [StartupSection]) -> NSMenu {
         let menu = NSMenu()
         for value in choices { menu.addItem(MenuButton.Item(Plain.of(setting).word(value), Plain.of(setting).hints[value], isOn: value == now) { documents.set(setting, to: value, on: goal(sections), undo) }) }

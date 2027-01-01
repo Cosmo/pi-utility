@@ -86,6 +86,15 @@ private let text = "[all]\nBOOT_UART=1\nBOOT_ORDER=0xf2641\nNET_INSTALL_AT_POWER
     #expect(!chip.now.text.contains("POWER_OFF") && !chip.now.text.contains("BOOT_UART") && chip.changes.map(\.old) == ["On"])
 }
 
+/// Without a line, the chip uses layout 1, so that one needs none.
+@MainActor @Test func showsTheMemoryLayout() {
+    func chip(_ line: String) -> ChipSettings { ChipSettings("[all]\n" + line, version: nil, model: Model.named("pi5")!, start: .usb, world: .init(memory: UserDefaults(suiteName: "chip-none")!, folder: { nil }, change: { _ in })) }
+    let layout = setting("SDRAM_BANKLOW"), fast = chip("SDRAM_BANKLOW=3\n"), one = chip("SDRAM_BANKLOW=1\n")
+    #expect(chip("").value(layout) == "1" && one.value(layout) == "1" && one.changes.isEmpty && fast.value(layout) == "3")
+    fast.set(layout, to: "1")
+    #expect(fast.now.text == "[all]\n" && fast.changes.map(\.new) == ["Layout 1 (Default)"])
+}
+
 // MARK: Writing
 
 /// A package like the one of Raspberry Pi, with its own software in it.

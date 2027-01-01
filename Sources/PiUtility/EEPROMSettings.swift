@@ -81,11 +81,11 @@ struct ChipSetting: Identifiable, Sendable {
         ]),
         (.startup, "Memory", [
             .init(key: "SDRAM_BANKLOW", name: "Memory Layout", control: .choice([
-                .init(value: "", word: "Default", hint: "For deep sleep and Raspberry Pi OS."), .init(value: "3", word: "Faster in macOS", hint: "Without deep sleep."),
-                .init(value: "0", word: "Layout 0"), .init(value: "1", word: "Layout 1"), .init(value: "2", word: "Layout 2"), .init(value: "4", word: "Layout 4")]), standard: "", info: [
-                "Speed up memory in macOS with **Faster in macOS**. Filling memory becomes up to 70% faster, and copying up to 40%.",
-                "To use deep sleep in macOS, choose **Default**. Raspberry Pi OS is also fastest with it.",
-                "The numbered layouts are for your own measurements. Layout 1 is the same as Default."]),
+                .init(value: "0", word: "Layout 0"), .init(value: "1", word: "Layout 1 (Default)", hint: "For deep sleep and Raspberry Pi OS."), .init(value: "2", word: "Layout 2"),
+                .init(value: "3", word: "Layout 3 (Faster in macOS)", hint: "Without deep sleep."), .init(value: "4", word: "Layout 4")]), standard: "1", info: [
+                "Speed up memory in macOS with **Layout 3**. Filling memory becomes up to 70% faster, and copying up to 40%.",
+                "To use deep sleep in macOS, choose **Layout 1**. Raspberry Pi OS is also fastest with it.",
+                "The others are for your own measurements."]),
         ]),
         (.startup, "Startup Screen", [
             .init(key: "DISABLE_HDMI", name: "Show Startup Information", control: .toggle(on: "0", off: "1"), info: [
