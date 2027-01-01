@@ -2,6 +2,12 @@
 
 See what every pin and port of your Raspberry Pi can do, and choose how it starts.
 
+Pi Utility is a Mac app that shows your Raspberry Pi in 3D. Click a pin or a port to find out what it's for, what's connected to it, and which wire goes where. You can also change the boot order, update the EEPROM, and turn on hardware such as I²C, without editing a file.
+
+It's made for a Raspberry Pi that runs macOS with [Pectin](https://github.com/Cosmo/pectin). On any other Mac with Apple silicon, you can explore the boards and prepare the startup files.
+
+---
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/window-dark.png">
   <img src=".github/window-light.png" alt="A Raspberry Pi 5 in 3D with a name on every port, and a list of what they can do below.">
