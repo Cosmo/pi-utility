@@ -202,6 +202,11 @@ struct StartupState: Equatable, Sendable {
         files[index].text = StartupOptions.setNetwork(usesNetwork, in: files[index].text, original: files[index].original)
     }
     var lacksNetwork: Bool { usesNetwork && !(text(.options).map(StartupOptions.hasNetwork) ?? false) }
+    /// Whether the firmware finds the file of an overlay. An older installation may not have it.
+    func lacksOverlay(_ name: String) -> Bool {
+        guard let overlays = (folder ?? BootVolume.shared.folder)?.appending(path: "overlays") else { return false }
+        return FileManager.default.fileExists(atPath: overlays.path) && !FileManager.default.fileExists(atPath: overlays.appending(path: name + ".dtbo").path)
+    }
     func canTurnOff(_ setting: StartupSetting, on section: StartupSection) -> Bool { text(.config).map { StartupConfig($0, this: this).canTurnOff(setting, on: section) } ?? true }
 
     // MARK: Boards

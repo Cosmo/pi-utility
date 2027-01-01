@@ -110,6 +110,10 @@ enum StartupFiles {
                 color(found.range, .word)
             case "disable-wifi", "disable-wifi-pi5": (part.name, part.meaning) = ("Wi-Fi", "Off")
             case "disable-bt", "disable-bt-pi5": (part.name, part.meaning) = ("Bluetooth", "Off")
+            case _ where soundCards[name] != nil:
+                // One setting for all cards, because only one can have the pins.
+                part = .init(key: "dtoverlay", value: name, place: word, word: word, name: "Sound Card", meaning: soundCards[name], choices: soundCards.keys.sorted())
+                color(word, .word)
             default: break
             }
             parts = [part]
@@ -124,6 +128,7 @@ enum StartupFiles {
     }
 
     static let usbC = ["peripheral": "Connects to a Computer", "host": "For USB Devices", "otg": "Connects to a Computer"]
+    static let soundCards = ["hifiberry-dac": "HiFiBerry DAC or PCM5102A", "i2s-dac": "PCM1794A", "max98357a": "MAX98357A", "googlevoicehat-soundcard": "Google voiceHAT"]
     private static func alias(_ name: String) -> String { ["i2c": "i2c_arm", "i2c1": "i2c_arm", "i2c_baudrate": "i2c_arm_baudrate", "nvme": "pciex1"][name] ?? name }
 
     private static func fan(_ name: String) -> (name: String, kind: Kind)? {

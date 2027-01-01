@@ -54,7 +54,8 @@ private let catalog = Catalog(kinds: try! JSONDecoder().decode([DeviceKind].self
     #expect(pins.count == 40 && Set(pins.compactMap(\.gpio)) == Set(0...27))
     #expect(pins.count { $0.name == "Ground" } == 8)
     #expect(pins[31].name == "GPIO 12" && pins[31].jobs.map(\.page) == [.pins, .i2c, .spi, .serial, .pwm, .sound, .display, .pio])
-    #expect(pins.count { $0.gpio != nil && $0.use == nil } == 17)
+    #expect(pins.count { $0.gpio != nil && $0.use == nil } == 11)
+    #expect(pins.filter { $0.use == "Sound" }.compactMap(\.gpio).sorted() == [4, 16, 18, 19, 20, 21])
 }
 
 @Test func fanFacts() {

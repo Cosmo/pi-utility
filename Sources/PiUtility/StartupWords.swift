@@ -30,7 +30,7 @@ struct Plain {
 
     /// In the order of the page.
     static let groups: [(name: String, page: Page, ids: [String])] = [
-        ("Pins", .hardware, ["dtparam=i2c_arm", "dtparam=i2c_arm_baudrate", "dtparam=spi", "dtparam=uart0", "dtparam=uart0_console"]),
+        ("Pins", .hardware, ["dtparam=i2c_arm", "dtparam=i2c_arm_baudrate", "dtparam=spi", "dtparam=uart0", "dtparam=uart0_console", "dtoverlay"]),
         ("Ports", .hardware, ["usb_max_current_enable", "dtoverlay=dwc2", "dtparam=pciex1", "dtparam=pciex1_gen", "dtparam=sd_cqe"]),
         ("Fan, Clock, and Light", .hardware, ["dtparam=fan_temp0…3", "dtparam=rtc_bbat_vchg", "dtparam=act_led_trigger", "dtparam=act_led_activelow"]),
         ("Startup Recovery", .hardware, ["dtparam=watchdog", "kernel_watchdog_timeout", "uart_2ndstage"]),
@@ -45,6 +45,8 @@ struct Plain {
         "dtparam=i2c_arm_baudrate": .init("I²C Speed", nil, ["100000": "Standard", "400000": "Fast"], hints: ["400000": "Some older devices only work with the standard speed."]),
         "dtparam=spi": .init("SPI"),
         "dtparam=uart0": .init("Serial Port"),
+        "dtoverlay": .init("Sound Card", "Connected to pins 12, 35, 38, and 40", ["hifiberry-dac": "HiFiBerry DAC", "i2s-dac": "PCM1794A", "max98357a": "MAX98357A", "googlevoicehat-soundcard": "Google voiceHAT"],
+                           hints: ["hifiberry-dac": "Also for boards with a PCM5102A.", "max98357a": "Connect its SD pin to pin 7.", "googlevoicehat-soundcard": "Also records with its microphones."]),
         "usb_max_current_enable": .init("Full USB Power", "Only needed with a power supply below 5 A"),
         "dtoverlay=dwc2": .init("USB-C Port", "Also powers your Raspberry Pi", ["peripheral": "Connect to a computer", "host": "USB devices", "otg": "Either one"], hints: ["host": "Use another power source for your Raspberry Pi."], warnings: ["host": "Use another power source for your Raspberry Pi."]),
         "dtparam=pciex1": .init("PCIe"),
@@ -80,6 +82,11 @@ struct Plain {
         "Serial Port": [
             "Let apps exchange data with a microcontroller, a GPS module, or another computer over pins 8 and 10.",
             "Turn this on if an accessory says that it uses UART or a serial connection. In your app, choose the port named uart0.",
+        ],
+        "Sound Card": [
+            "Play sound through a sound card or a small amplifier on the pins, and record with microphones. After a restart, choose it in the Sound settings of macOS.",
+            "Your Raspberry Pi can’t tell which card is connected, so choose the one you have, or the chip that’s printed on it. This is still in testing.",
+            "**MAX98357A:** Connect the SD pin of the amplifier to pin 7, so that your Raspberry Pi can turn it on and off.",
         ],
         "Startup Messages on Pins 8 and 10": [
             "Read startup messages on another computer. They help you find out why your Raspberry Pi doesn’t start.",

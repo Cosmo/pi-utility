@@ -77,7 +77,7 @@ import Testing
 
     /// Every value that people can choose says what it does, and nothing is explained that nobody can choose.
     @Test func everyChoiceIsExplained() {
-        let known = StartupFiles.parameters.keys.map { "dtparam=" + $0 + "=on" } + StartupFiles.settings.keys.map { $0 + "=1" } + ["dtoverlay=dwc2"]
+        let known = StartupFiles.parameters.keys.map { "dtparam=" + $0 + "=on" } + StartupFiles.settings.keys.map { $0 + "=1" } + ["dtoverlay=dwc2", "dtoverlay=max98357a"]
         let parts = known.flatMap { lines($0)[0].parts } + lines("modules-load=snd-dummy", .options)[0].parts
         for part in parts where !part.choices.isEmpty {
             let guide = StartupGuide.all[part.key]
@@ -234,6 +234,22 @@ import Testing
         #expect(other.shown == Array(boards[...1]))
         other.set(Self.setting("dtparam=spi"), to: "on", on: Set(other.shown), nil)
         #expect(other.files[0].text == "[pi500]\ndtparam=spi=on\n\n[board-type=0x17]\ndtparam=spi=on\n\n[all]\n")
+    }
+
+    /// Only one card can have the pins, and its options stay.
+    @Test @MainActor func choosesASoundCard() throws {
+        let card = Self.setting("dtoverlay"), start = "dtoverlay=gpio-fan\n\n[pi500]\ndtoverlay=max98357a,no-sdmode\n", board = StartupSection.boards[1]
+        let documents = try Self.open(start)
+        #expect(documents.state.value(card, on: board) == "max98357a" && documents.state.value(card, on: StartupSection.boards[0]) == nil)
+        #expect(documents.state.others.map(\.text) == ["dtoverlay=gpio-fan"])
+        func text() -> String { documents.files[0].text }
+        documents.set(card, to: nil, on: [board], nil)
+        #expect(text().contains("#dtoverlay=max98357a,no-sdmode"))
+        documents.set(card, to: "max98357a", on: [board], nil)
+        #expect(text() == start)
+        documents.set(card, to: "googlevoicehat-soundcard", on: [board], nil)
+        #expect(text() == start.replacing("max98357a,no-sdmode", with: "googlevoicehat-soundcard"))
+        #expect(Plain.of(card).word("googlevoicehat-soundcard") == "Google voiceHAT")
     }
 
     @Test @MainActor func setsUpTheConnection() throws {

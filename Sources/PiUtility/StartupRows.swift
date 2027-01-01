@@ -87,6 +87,7 @@ struct StartupRows: View {
         func has(_ id: String, _ section: StartupSection) -> Bool { StartupSetting.all.first { $0.id == id }.map { Plain.isOn(documents.state.value($0, on: section), $0) } ?? false }
         if setting.id == "dtparam=uart0_console", on.contains(where: { has("dtparam=uart0", $0.section) }) { return "Turn off Serial Port, which uses the same pins." }
         if setting.id == "dtoverlay=dwc2", on.contains(where: { $0.value != "host" }), documents.lacksNetwork { return "Turn this off and on again to set up the connection." }
+        if setting.id == "dtoverlay", on.contains(where: { $0.value.map(documents.lacksOverlay) ?? false }) { return "Update Pectin to use this card." }
         return on.lazy.compactMap { $0.value.flatMap { plain.warnings[$0] } }.first
     }
 

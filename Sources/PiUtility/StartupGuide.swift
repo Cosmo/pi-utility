@@ -25,6 +25,7 @@ struct StartupGuide: Sendable {
                              values: ["on": "Pins 12, 35, 38, and 40 are for sound", "off": "Pins 12, 35, 38, and 40 are free for GPIO"]),
         "dtparam=uart0": .init(standard: "off",
                                values: ["on": "Apps can use pins 8 (TX) and 10 (RX)", "off": "Pins 8 and 10 are free for GPIO"]),
+        "dtoverlay": .init(values: ["hifiberry-dac": "HiFiBerry DAC and other boards with a PCM5102A", "i2s-dac": "Boards with a PCM1794A", "max98357a": "Amplifiers with a MAX98357A", "googlevoicehat-soundcard": "Google voiceHAT, also records"]),
         // MARK: Ports
         "dtoverlay=dwc2": .init(values: ["peripheral": "Network connection to a computer, over the same cable", "host": "Keyboards, drives, and other USB devices", "otg": "Either one. With Pectin, the same as peripheral"]),
         "usb_max_current_enable": .init(standard: "0",

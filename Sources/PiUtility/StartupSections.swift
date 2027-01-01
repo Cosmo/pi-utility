@@ -230,6 +230,12 @@ struct StartupConfig {
     private mutating func replace(_ one: Found, _ line: String) {
         let value = StartupFiles.lines(line, of: .config).first?.parts.first?.value
         if one.isOn, one.value == value { return }
+        // A card can have options, such as the pin of its amplifier.
+        if !one.isOn, one.value == value, line.hasPrefix("dtoverlay="), StartupFiles.soundCards[one.value] != nil {
+            let old = lines[one.index], indent = old.prefix { $0 == " " || $0 == "\t" }
+            lines[one.index] = String(indent) + old.dropFirst(indent.count).drop { $0 == "#" || $0 == " " }
+            return
+        }
         lines[one.index] = String(lines[one.index].prefix { $0 == " " || $0 == "\t" }) + line
     }
 

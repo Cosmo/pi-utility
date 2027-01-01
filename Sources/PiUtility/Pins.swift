@@ -49,6 +49,8 @@ struct HeaderPin: Identifiable {
         case 2, 3: "I²C"
         case 7...11: "SPI"
         case 14, 15: "Serial"
+        // The amplifier of a sound card can have a switch.
+        case 4, 16, 18...21: "Sound"
         default: nil
         }
     }

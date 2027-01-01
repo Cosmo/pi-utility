@@ -49,6 +49,7 @@ struct StartupSetting: Identifiable, Equatable, Sendable {
             StartupSetting("dtparam=i2c_arm_baudrate", "I²C Speed", "400000"),
             StartupSetting("dtparam=spi", "SPI on Pins 19, 21, 23, 24, and 26", "on"),
             StartupSetting("dtparam=uart0", "Serial Port for Apps on Pins 8 and 10", "on"),
+            StartupSetting("dtoverlay", "Sound Card on Pins 12, 35, 38, and 40", "hifiberry-dac"),
             StartupSetting("dtoverlay=dwc2", "USB-C Port", "peripheral", joint: ",dr_mode="),
             StartupSetting("usb_max_current_enable", "Full USB Power with Any Supply", "1"),
         ]
