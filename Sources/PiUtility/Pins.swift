@@ -360,10 +360,12 @@ struct PinSearch: View {
 struct JobPins: View {
     let page: Page, model: Model, status: HeaderStatus?
     @Binding var selection: Int?
+    let change: (String) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             AboutText(page.isOnHeader ? page.about : page.aboutContacts)
+            if let setting = page.settings.first, status?.off.contains(page) == true { OffNotice(page: page) { change(setting) } }
             Table(model.pins(for: page), selection: $selection) {
                 TableColumn("Pin") { Text("\($0.id)").monospacedDigit() }.width(36)
                 TableColumn("Name", value: \.name).width(page.isOnHeader ? 90 : 144)
@@ -404,6 +406,22 @@ struct JobPins: View {
 
 extension Color {
     init(_ wire: Wire.Color) { self.init(red: Double(wire.parts.x), green: Double(wire.parts.y), blue: Double(wire.parts.z)) }
+}
+
+/// Says that the pins do something else for now.
+private struct OffNotice: View {
+    let page: Page, open: () -> Void
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: page.symbol).foregroundStyle(.secondary)
+            Text(page == .sound ? "No sound card is turned on." : "\(page.rawValue) is turned off.")
+            Spacer()
+            Button("Open Hardware Settings", action: open)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
+        .padding(.horizontal, 20).padding(.bottom, 12)
+    }
 }
 
 struct WireDot: View {

@@ -72,6 +72,8 @@ struct StartupState: Equatable, Sendable {
     private(set) var folder: URL?
     /// Another page wants to see the settings of the startup volume.
     var wantsBoot = false
+    /// Another page wants to show this setting.
+    var wanted: String?
     /// The folder has no files yet.
     private(set) var isNew = false
     /// The changes are on the drive.

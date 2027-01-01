@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DeviceTable: View {
-    let status: HeaderStatus
+    let status: HeaderStatus, change: (String) -> Void
     @State private var selection: Int?
     @State private var naming: Device?
     @State private var name = ""
@@ -15,7 +15,7 @@ struct DeviceTable: View {
             }
         }
         .alternatingRowBackgrounds(.disabled)
-        .overlay { NoDevices(status: status) }
+        .overlay { NoDevices(status: status) { change(Page.i2c.settings[0]) } }
         .alert("Name This Device", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }, presenting: naming) { device in
             TextField("Name", text: $name)
             Button("Save") { status.choose(DeviceChoice(name: name, model: nil), for: device.id) }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

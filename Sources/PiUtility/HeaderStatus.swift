@@ -24,6 +24,14 @@ import PinoutKit
     /// Whether each GPIO is high. Apart from `pins`, so that a busy pin redraws only its own text.
     private(set) var levels: [Int: Bool] = [:]
 
+    /// Jobs of the header that are turned off in config.txt.
+    private(set) var off: Set<Page> = []
+
+    func updateJobs() {
+        let now = Set(Ports.drivers.keys.filter { Ports.isOff($0) })
+        if now != off { off = now }
+    }
+
     func updatePins() {
         let header = (try? Header.pins()) ?? []
         // A pin that switches by itself has no level that means anything.

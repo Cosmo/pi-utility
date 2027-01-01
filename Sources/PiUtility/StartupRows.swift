@@ -7,37 +7,52 @@ struct StartupRows: View {
     @Environment(\.undoManager) private var undo
     /// The setting with an open explanation.
     @State private var info: String?
+    /// The setting that another page led to.
+    @State private var lit: String?
 
     var body: some View {
         let selection = page == .startup ? StartupSection.boards : documents.selection
-        Form {
-            ForEach(Plain.groups.filter { $0.page == page }, id: \.name) { group in
-                let rows = group.ids.compactMap { id in StartupSetting.all.first { $0.id == id } }.map { setting in (setting, selection.filter { $0.settings.contains(setting) }) }.filter { documents.has($0.0.file) && !$0.1.isEmpty }
-                if !rows.isEmpty { Section(group.name) { ForEach(rows, id: \.0.id) { row($0.0, $0.1) } } }
-            }
-            let others = documents.state.others
-            if !others.isEmpty, page == .hardware {
-                Section {
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(others.count == 1 ? "1 More Setting" : "\(others.count) More Settings")
-                            Text("This app doesn’t change \(others.count == 1 ? "it" : "them").").font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        about("more", "More Settings") {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("In config.txt:").font(.subheadline).foregroundStyle(.secondary)
-                                ForEach(others.indices, id: \.self) { index in
-                                    if let filter = others[index].filter, index == 0 || others[index - 1].filter != filter { code(filter, .config).padding(.top, 4) }
-                                    code(others[index].text, .config)
+        ScrollViewReader { list in
+            Form {
+                ForEach(Plain.groups.filter { $0.page == page }, id: \.name) { group in
+                    let rows = group.ids.compactMap { id in StartupSetting.all.first { $0.id == id } }.map { setting in (setting, selection.filter { $0.settings.contains(setting) }) }.filter { documents.has($0.0.file) && !$0.1.isEmpty }
+                    if !rows.isEmpty { Section(group.name) { ForEach(rows, id: \.0.id) { row($0.0, $0.1) } } }
+                }
+                let others = documents.state.others
+                if !others.isEmpty, page == .hardware {
+                    Section {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(others.count == 1 ? "1 More Setting" : "\(others.count) More Settings")
+                                Text("This app doesn’t change \(others.count == 1 ? "it" : "them").").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            about("more", "More Settings") {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text("In config.txt:").font(.subheadline).foregroundStyle(.secondary)
+                                    ForEach(others.indices, id: \.self) { index in
+                                        if let filter = others[index].filter, index == 0 || others[index - 1].filter != filter { code(filter, .config).padding(.top, 4) }
+                                        code(others[index].text, .config)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+            .formStyle(.grouped)
+            .onChange(of: documents.wanted, initial: true) {
+                guard page == .hardware, let id = documents.wanted else { return }
+                documents.wanted = nil
+                Task {
+                    // First the page has to be there.
+                    try? await Task.sleep(for: .seconds(0.3))
+                    withAnimation { list.scrollTo(id, anchor: .center); lit = id }
+                    try? await Task.sleep(for: .seconds(1.5))
+                    withAnimation(.easeOut(duration: 0.6)) { if lit == id { lit = nil } }
+                }
+            }
         }
-        .formStyle(.grouped)
     }
 
     // MARK: Rows
@@ -73,6 +88,7 @@ struct StartupRows: View {
             about(setting.id, plain.name) { details(setting, plain) }
         }
         .contentShape(.rect)
+        .background { RoundedRectangle(cornerRadius: 7).fill(Color.accentColor.opacity(lit == setting.id ? 0.2 : 0)).padding(.horizontal, -7).padding(.vertical, -5) }
         .help(canChange(setting, all) ? "" : "To turn this off, select \(all[0].section.family.flatMap { id in StartupSection.boards.first { $0.id == id }?.name } ?? "every Raspberry Pi").")
     }
 

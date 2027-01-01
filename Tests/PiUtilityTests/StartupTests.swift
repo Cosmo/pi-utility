@@ -252,6 +252,13 @@ import Testing
         #expect(Plain.of(card).word("googlevoicehat-soundcard") == "Google voiceHAT")
     }
 
+    /// Every link leads to a setting that is on the page.
+    @Test func everyLinkLeadsToASetting() {
+        let onPage = Set(Plain.groups.filter { $0.page == .hardware }.flatMap(\.ids))
+        for page in Page.allCases { for id in page.settings { #expect(onPage.contains(id) && StartupSetting.all.contains { $0.id == id }, "\(page.rawValue): \(id)") } }
+        for page in Ports.drivers.keys { #expect(!page.settings.isEmpty) }
+    }
+
     @Test @MainActor func setsUpTheConnection() throws {
         let documents = try Self.open("a=1\n", "quiet modules-load=snd-dummy\n"), port = Self.setting("dtoverlay=dwc2")
         documents.set(port, to: "peripheral", on: Set(documents.selection), nil)

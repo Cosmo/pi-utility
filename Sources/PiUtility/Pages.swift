@@ -107,6 +107,22 @@ enum Page: String, CaseIterable, Identifiable {
     }
     var isSupported: Bool { !isOnHeader || self == .pins || self != .sd && !wires.isEmpty }
 
+    /// The settings on the Hardware page for it.
+    var settings: [String] {
+        switch self {
+        case .i2c: ["dtparam=i2c_arm"]
+        case .spi: ["dtparam=spi"]
+        case .serial: ["dtparam=uart0"]
+        case .sound: ["dtoverlay"]
+        case .usb, .power: ["usb_max_current_enable", "dtoverlay=dwc2"]
+        case .card: ["dtparam=sd_cqe"]
+        case .pcie: ["dtparam=pciex1", "dtparam=pciex1_gen"]
+        case .fan: ["dtparam=fan_temp0…3"]
+        case .battery: ["dtparam=rtc_bbat_vchg"]
+        case .uart: ["uart_2ndstage"]
+        default: []
+        }
+    }
 
     var about: String {
         switch self {

@@ -30,6 +30,15 @@ enum Ports {
         return names.first { name.hasPrefix($0.0) }?.1
     }
 
+    /// Pectin only has these while the firmware turns their pins on.
+    static let drivers: [Page: String] = [.i2c: "PectinRP1I2C", .spi: "PectinRP1SPI", .serial: "PectinRP1Serial", .sound: "PectinI2SAudio"]
+    static func isOff(_ page: Page) -> Bool { drivers[page].map { has("PectinRP1GPIO") && !has($0) } ?? false }
+    private static func has(_ driver: String) -> Bool {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(driver))
+        defer { if service != 0 { IOObjectRelease(service) } }
+        return service != 0
+    }
+
     /// Nothing if this Mac is not a Raspberry Pi with Pectin.
     @MainActor static func facts(for page: Page) -> [Fact]? {
         guard let board = properties(of: "AppleVirtualPlatformARMPE").first, board["Pi5FanRoute"] != nil else { return nil }

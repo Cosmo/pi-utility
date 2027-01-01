@@ -271,17 +271,20 @@ struct Detail: View {
         case .volume: VolumePage(go: go)
         case .hardware, .startup: Color.clear.allowsHitTesting(false)
         case .pins: PinSearch(search: $search, screen: screen)
-        case .i2c where isLive: DeviceTable(status: status)
-        case _ where model.showsPins(page): JobPins(page: page, model: model, status: isLive ? status : nil, selection: $selectedPin)
+        case .i2c where isLive: DeviceTable(status: status, change: change)
+        case _ where model.showsPins(page): JobPins(page: page, model: model, status: isLive ? status : nil, selection: $selectedPin, change: change)
         case _ where model.powerPages.contains(page):
             VStack(spacing: 0) {
                 Picker("Power Source", selection: powerPage) { ForEach(model.powerPages) { Text($0 == .power ? "USB-C" : $0.rawValue).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 6)
-                PortFacts(page: .power, about: model.about(page), now: isLive ? status.facts[.power] : nil, specs: model.specs(for: page))
+                PortFacts(page: .power, about: model.about(page), now: isLive ? status.facts[.power] : nil, specs: model.specs(for: page), settings: settings, change: change)
             }
-        default: PortFacts(page: page, about: model.about(page), now: isLive ? status.facts[page] : nil, specs: model.specs(for: page))
+        default: PortFacts(page: page, about: model.about(page), now: isLive ? status.facts[page] : nil, specs: model.specs(for: page), settings: settings, change: change)
         }
     }
+
+    /// What can be changed about the port on the page.
+    private var settings: [StartupSetting] { isLive ? page.entry.settings.compactMap { id in StartupSection.board(of: model).settings.first { $0.id == id } } : [] }
 
     private var powerPage: Binding<Page> {
         Binding { page } set: { new in
@@ -307,7 +310,7 @@ struct Detail: View {
             look()
         }
         func look() {
-            if page.isOnHeader || page == .overview { status.updatePins() }
+            if page.isOnHeader || page == .overview { status.updatePins(); status.updateJobs() }
             if page == .overview { model.sections.dropFirst().flatMap(\.pages).forEach(status.updateFacts) } else if !page.isOnHeader, !page.isWhole { status.updateFacts(for: page.entry) }
         }
     }
@@ -317,6 +320,12 @@ struct Detail: View {
     private func go(_ target: Page) {
         openPin = nil
         page = target
+    }
+
+    /// Opens the page with this setting.
+    private func change(_ setting: String) {
+        StartupDocuments.shared.wanted = setting
+        go(.hardware)
     }
 
     private func choose(_ part: Part) { go(part.page) }
@@ -393,6 +402,7 @@ struct PortFacts: View {
     /// Nothing if the board is not this computer.
     let now: [Fact]?
     let specs: [Fact]
+    let settings: [StartupSetting], change: (String) -> Void
     private var hasNow: Bool { now != nil && page != .uart }
     var body: some View {
         Form {
@@ -401,6 +411,16 @@ struct PortFacts: View {
             if let now, hasNow {
                 Section { if now.isEmpty { Text(page == .ethernet ? "Not Connected" : "None").foregroundStyle(.secondary) } else { rows(now) } } header: { SpecsHeader(about: specs.isEmpty ? about : nil, title: page.nowTitle) } footer: {
                     if page == .power { Text((Ports.knowsSupply(now) ? "" : "Power supplies without USB Power Delivery, such as a PoE HAT, can’t be identified. ") + "Values are updated every 30 seconds.").foregroundStyle(.secondary) }
+                }
+            }
+            if !settings.isEmpty {
+                Section("Settings") {
+                    ForEach(settings) { setting in
+                        Button { change(setting.id) } label: {
+                            LabeledContent(Plain.of(setting).name) { Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }.contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -446,12 +466,19 @@ struct NoHeader: View {
 
 /// Why the list of I²C devices is empty.
 struct NoDevices: View {
-    let status: HeaderStatus
+    let status: HeaderStatus, turnOn: () -> Void
     var body: some View {
         if let problem = status.problem {
             switch problem {
             case .noDriver: NoHeader()
-            case .busOff: ContentUnavailableView("I²C Is Turned Off", systemImage: Page.i2c.symbol, description: Text("To use I²C, go to Hardware and turn on I²C, then restart your Raspberry Pi."))
+            case .busOff:
+                ContentUnavailableView {
+                    Label("I²C Is Turned Off", systemImage: Page.i2c.symbol)
+                } description: {
+                    Text("To see connected devices, turn on I²C, then restart your Raspberry Pi.")
+                } actions: {
+                    Button("Open Hardware Settings", action: turnOn)
+                }
             default: ContentUnavailableView("I²C Isn’t Responding", systemImage: Page.i2c.symbol, description: Text(problem.description))
             }
         } else if status.devices?.isEmpty == true {
