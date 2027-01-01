@@ -80,12 +80,12 @@ struct ChipSetting: Identifiable, Sendable {
                 "With **5 A**, USB devices get full power. If your power supply delivers less, your Raspberry Pi can freeze or restart."]),
         ]),
         (.startup, "Memory", [
-            .init(key: "SDRAM_BANKLOW", name: "Optimize Memory For", control: .choice([
-                .init(value: "3", word: "macOS", hint: "Deep sleep isn’t available."), .init(value: "", word: "Raspberry Pi OS", hint: "The default, and needed for deep sleep."),
+            .init(key: "SDRAM_BANKLOW", name: "Memory Layout", control: .choice([
+                .init(value: "", word: "Default", hint: "For deep sleep and Raspberry Pi OS."), .init(value: "3", word: "Faster in macOS", hint: "Without deep sleep."),
                 .init(value: "0", word: "Layout 0"), .init(value: "1", word: "Layout 1"), .init(value: "2", word: "Layout 2"), .init(value: "4", word: "Layout 4")]), standard: "", info: [
-                "Choose the system that you use most. In macOS, filling memory becomes up to 70% faster, and copying up to 40%. Raspberry Pi OS is fastest with its own setting.",
-                "Deep sleep only works with **Raspberry Pi OS**.",
-                "The layouts are for your own measurements."]),
+                "Speed up memory in macOS with **Faster in macOS**. Filling memory becomes up to 70% faster, and copying up to 40%.",
+                "To use deep sleep in macOS, choose **Default**. Raspberry Pi OS is also fastest with it.",
+                "The numbered layouts are for your own measurements. Layout 1 is the same as Default."]),
         ]),
         (.startup, "Startup Screen", [
             .init(key: "DISABLE_HDMI", name: "Show Startup Information", control: .toggle(on: "0", off: "1"), info: [
