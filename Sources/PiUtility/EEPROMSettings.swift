@@ -81,10 +81,9 @@ struct ChipSetting: Identifiable, Sendable {
         ]),
         (.startup, "Memory", [
             .init(key: "SDRAM_BANKLOW", name: "Memory Layout", control: .choice([
-                .init(value: "0", word: "Layout 0"), .init(value: "1", word: "Layout 1 (Default)", hint: "For deep sleep and Raspberry Pi OS."), .init(value: "2", word: "Layout 2"),
-                .init(value: "3", word: "Layout 3 (Faster in macOS)", hint: "Without deep sleep."), .init(value: "4", word: "Layout 4")]), standard: "1", info: [
-                "Speed up memory in macOS with **Layout 3**. Filling memory becomes up to 70% faster, and copying up to 40%.",
-                "To use deep sleep in macOS, choose **Layout 1**. Raspberry Pi OS is also fastest with it.",
+                .init(value: "0", word: "Layout 0"), .init(value: "1", word: "Layout 1 (Default)", hint: "Best for macOS and Raspberry Pi OS."), .init(value: "2", word: "Layout 2"),
+                .init(value: "3", word: "Layout 3"), .init(value: "4", word: "Layout 4")]), standard: "1", info: [
+                "Choose how your Raspberry Pi arranges its memory. **Layout 1** is best for macOS and Raspberry Pi OS, and deep sleep in macOS needs it.",
                 "The others are for your own measurements."]),
         ]),
         (.startup, "Startup Screen", [

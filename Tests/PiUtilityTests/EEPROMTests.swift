@@ -93,6 +93,9 @@ private let text = "[all]\nBOOT_UART=1\nBOOT_ORDER=0xf2641\nNET_INSTALL_AT_POWER
     #expect(chip("").value(layout) == "1" && one.value(layout) == "1" && one.changes.isEmpty && fast.value(layout) == "3")
     fast.set(layout, to: "1")
     #expect(fast.now.text == "[all]\n" && fast.changes.map(\.new) == ["Layout 1 (Default)"])
+    // Pectin needs the default for deep sleep, and is at least as fast with it.
+    guard case .choice(let choices) = layout.control else { Issue.record("not a menu"); return }
+    #expect(choices.filter { $0.hint != nil }.map(\.value) == ["1"])
 }
 
 // MARK: Writing
