@@ -2,9 +2,9 @@
 
 See what every pin and port of your Raspberry Pi can do, and choose how it starts.
 
-Pi Utility is a Mac app that shows your Raspberry Pi in 3D. Click a pin or a port to find out what it's for, what's connected to it, and which wire goes where. You can also change the boot order, update the EEPROM, and turn on hardware such as I²C, without editing a file.
+Use Pi Utility to view your Raspberry Pi in 3D, see what's connected to it, and change its boot order, EEPROM, and startup settings.
 
-It's made for a Raspberry Pi that runs macOS with [Pectin](https://github.com/Cosmo/pectin). On any other Mac with Apple silicon, you can explore the boards and prepare the startup files.
+Live information and the EEPROM are available on a Raspberry Pi with [Pectin](https://github.com/Cosmo/pectin). On other Mac computers with Apple silicon, you can view the boards and edit startup files.
 
 ---
 
@@ -20,9 +20,9 @@ It's made for a Raspberry Pi that runs macOS with [Pectin](https://github.com/Co
   <img src=".github/pins-light.png" alt="The header of a Raspberry Pi 5. One pin is blue, and a window next to it lists its seven functions.">
 </picture>
 
-- **Click a pin** to see its jobs, which program uses it, and whether it has voltage.
-- **Search** for a name, a number or a signal such as SDA. The pins light up on the board.
-- **Connect an I²C device.** It appears with its name.
+- **View the functions of a pin:** Click the pin. You also see what's using it, and whether it's on or off.
+- **Find a pin:** Enter a name, number, or signal in the search field. Matching pins light up on the board.
+- **Identify I²C devices:** Click I²C in the sidebar. Connected devices appear by name.
 
 ## Ports
 
@@ -31,8 +31,8 @@ It's made for a Raspberry Pi that runs macOS with [Pectin](https://github.com/Co
   <img src=".github/ports-light.png" alt="The HDMI ports of a Raspberry Pi 5 from close up. One cable is plugged in, another one waits in front of its port.">
 </picture>
 
-- **Choose a port.** The board turns to it, and the right cable or card slides in.
-- **Drag the board** to see it from every side. Scroll or pinch to get closer.
+- **View a port:** Click the port in the sidebar. The board turns to it and shows the matching cable or card.
+- **Rotate the board:** Drag it. To zoom, scroll or pinch.
 
 ## EEPROM
 
@@ -41,20 +41,20 @@ It's made for a Raspberry Pi that runs macOS with [Pectin](https://github.com/Co
   <img src=".github/eeprom-light.png" alt="The boot order as a list: microSD card, USB drive, NVMe SSD and network, each with a checkbox.">
 </picture>
 
-- **Boot order.** Drag the disks into the order that your Raspberry Pi tries them.
-- **Settings.** Choose how the bootloader uses power, disks and the network.
-- **Versions.** Update the EEPROM, or go back to an older version. Your settings stay.
+- **Change the boot order:** Drag the disks into the order you want.
+- **Change settings:** Choose options for power, disks, network, and troubleshooting.
+- **Change the version:** Click Versions, then choose a newer or older version. Your settings stay the same.
 
-## Hardware and startup
+## Hardware and Startup
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/settings-dark.png">
   <img src=".github/settings-light.png" alt="The Hardware page. Raspberry Pi 5 is selected, and I²C, SPI and the serial port are on.">
 </picture>
 
-- **Plain words.** The settings in config.txt and cmdline.txt, with a checkbox for each.
-- **One or several boards.** Choose which models a change is for.
-- **Safe to try.** You see what changes before you save, and can keep a backup.
+- **Change settings in config.txt and cmdline.txt:** Select or deselect the checkbox next to a setting.
+- **Apply settings to several models:** Select the models at the top of the Hardware page.
+- **Review your changes:** Click Apply. You see every change before it's saved, and can keep a backup.
 
 ## Boards
 
@@ -63,16 +63,16 @@ It's made for a Raspberry Pi that runs macOS with [Pectin](https://github.com/Co
   <img src=".github/boards-light.png" alt="Raspberry Pi 5, 500 and 500+ next to each other, and a Compute Module 5 that floats above its IO Board.">
 </picture>
 
-Pi Utility shows the Raspberry Pi it runs on. To look at another one, use the menu at the bottom of the sidebar. The Compute Module 5 is there with and without its IO Board.
+Pi Utility shows the Raspberry Pi you're using. To view another model, choose it from the menu at the bottom of the sidebar. Compute Module 5 is available with and without its IO Board.
 
 ## Install
 
-1. Download the newest version from [Releases](https://github.com/Cosmo/pi-utility/releases).
-2. Open the zip file and drag the app to your Applications folder.
-3. Open the app. macOS blocks it the first time, because it isn't signed with an Apple developer certificate.
-4. Go to System Settings > Privacy & Security, scroll down and click Open Anyway.
+1. Download the latest version from [Releases](https://github.com/Cosmo/pi-utility/releases).
+2. Open the zip file, then drag Pi Utility to your Applications folder.
+3. Open Pi Utility. The first time, macOS blocks it because it isn't signed with an Apple developer certificate.
+4. Go to System Settings > Privacy & Security, scroll down, then click Open Anyway.
 
-Pi Utility needs macOS 26 or later:
+Requires macOS 26 or later.
 
 | | Boards and startup files | Live information and EEPROM |
 | --- | :---: | :---: |
@@ -81,7 +81,7 @@ Pi Utility needs macOS 26 or later:
 
 ## Contribute
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build the app and how to add an I²C device.
+To build the app or add an I²C device, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
