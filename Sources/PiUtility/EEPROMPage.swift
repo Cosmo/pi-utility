@@ -320,7 +320,9 @@ struct ChipSheet: View {
             }
             .padding(.top, 18)
             HStack {
-                if chip.isBusy { ProgressView().controlSize(.small); Text(boot.isBusy ? "Saving the changes…" : "Downloading from Raspberry Pi…").foregroundStyle(.secondary) } else { Text("This downloads 2 MB from Raspberry Pi.").font(.subheadline).foregroundStyle(.secondary) }
+                if chip.isBusy { ProgressView().controlSize(.small); Text(boot.isBusy ? "Saving the changes…" : "Downloading from Raspberry Pi…").foregroundStyle(.secondary) } else if let version = chip.version {
+                    Text("Your version stays the same: \(version.time.formatted(.dateTime.year().month(.wide).day())).\nThe app downloads it from Raspberry Pi (2 MB).").font(.subheadline).foregroundStyle(.secondary).fixedSize()
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Apply", action: apply).keyboardShortcut(.defaultAction)

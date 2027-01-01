@@ -19,7 +19,7 @@ import Foundation
     let model: Model, start: EEPROM.Source?
     /// What the chip has now, which stays until the next start.
     private let chip: String
-    private let version: EEPROMUpdate.Version?
+    let version: EEPROMUpdate.Version?
     private let world: World
     /// What the chip has, or gets with the next start.
     private(set) var saved: EEPROMText
