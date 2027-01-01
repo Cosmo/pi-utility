@@ -16,7 +16,13 @@ See what every pin and port of your Raspberry Pi can do and what is connected to
 - **Your settings.** The Hardware and Startup pages have the settings in config.txt and cmdline.txt in plain words, with a checkbox for each. On the Hardware page, choose the boards that a change is for: a model, several of them, or a single Raspberry Pi. Before anything is saved, you see what changes, and you can keep a backup.
 - **Your devices.** Connected I²C devices appear with their name.
 
-Live information needs a Raspberry Pi with Pectin. On any other Mac, the app shows the boards, their pins and what their ports can do.
+Live information needs a Raspberry Pi with [Pectin](https://github.com/Cosmo/pectin). On any other Mac, the app shows the boards, their pins and what their ports can do.
+
+## Install
+
+Pi Utility needs macOS 26 or later, on a Mac with Apple silicon or a Raspberry Pi with Pectin. Download the newest version from [Releases](https://github.com/Cosmo/pi-utility/releases), open the zip file and drag the app to your Applications folder.
+
+The app isn't signed with an Apple developer certificate, so macOS blocks it the first time. To open it anyway, go to System Settings > Privacy & Security, scroll down and click Open Anyway.
 
 ## Build
 
@@ -43,6 +49,8 @@ Reading a register means sending its number first. A port expander would take th
 ## Credits
 
 The 3D model of the Raspberry Pi 5 is from Raspberry Pi, see [BOARD-LICENSE.txt](Resources/BOARD-LICENSE.txt). Some parts of it are also in the models of the Compute Module 5 and its IO Board. All other models are made for this app.
+
+Thanks to Raspberry Pi for [rpi-eeprom](https://github.com/raspberrypi/rpi-eeprom). Pi Utility prepares changes to the EEPROM in the same format, and downloads the bootloader from there.
 
 Raspberry Pi is a trademark of Raspberry Pi Ltd.
 
