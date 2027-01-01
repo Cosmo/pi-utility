@@ -1,0 +1,59 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  # For the release.
+  contents: write
+
+# Only the newest commit of a branch counts.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    defaults:
+      run:
+        working-directory: pi-utility
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pi-utility
+          # The build number counts all commits.
+          fetch-depth: 0
+      # The package expects it next to this folder.
+      - uses: actions/checkout@v7
+        with:
+          repository: Cosmo/PinoutKit
+          path: PinoutKit
+      - name: Test
+        run: swift test
+      - name: Build
+        run: ./build.sh
+      # A zip of its own keeps the app executable.
+      - name: Pack
+        run: |
+          value() { /usr/libexec/PlistBuddy -c "Print $1" "build/Pi Utility.app/Contents/Info.plist"; }
+          ditto -c -k --keepParent "build/Pi Utility.app" "build/Pi-Utility-$(value CFBundleShortVersionString)-$(value CFBundleVersion).zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: pi-utility/build/*.zip
+          archive: false
+          if-no-files-found: error
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" build/*.zip --verify-tag --generate-notes --title "Pi Utility ${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}

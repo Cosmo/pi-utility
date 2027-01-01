@@ -26,6 +26,8 @@ Live information needs a Raspberry Pi with Pectin. On any other Mac, the app sho
 
 This makes `build/Pi Utility.app`. The folder of [PinoutKit](https://github.com/Cosmo/PinoutKit) has to be next to this one. Run the tests with `swift test`.
 
+GitHub builds every change on `main`. To publish a version, push a tag such as `v0.2`.
+
 ## Add an I²C device
 
 [devices.json](Resources/devices.json) lists the devices that the app knows by name:
