@@ -2,14 +2,14 @@
 
 See what every pin and port of your Raspberry Pi can do, and choose how it starts.
 
-Use Pi Utility to view your Raspberry Pi in 3D, see what's connected to it, and change its boot order, EEPROM, and startup settings.
+Use Pi Utility to find out where each wire goes, see what's connected to your Raspberry Pi, and change its boot order, EEPROM, and startup settings.
 
 Live information and the EEPROM are available on a Raspberry Pi with [Pectin](https://github.com/Cosmo/pectin). On other Mac computers with Apple silicon, you can view the boards and edit startup files.
 
 ---
 
-<a href=".github/window-light.png#gh-light-mode-only"><img src=".github/window-light.png" alt="A Raspberry Pi 5 in 3D with a name on every port, and a list of what they can do below."></a>
-<a href=".github/window-dark.png#gh-dark-mode-only"><img src=".github/window-dark.png" alt="A Raspberry Pi 5 in 3D with a name on every port, and a list of what they can do below."></a>
+<a href="https://youtu.be/qTBR4Wt1q6M#gh-light-mode-only"><img src=".github/window-light.png" alt="Watch the video of Pi Utility. The picture shows a Raspberry Pi 5 in 3D with a name on every port."></a>
+<a href="https://youtu.be/qTBR4Wt1q6M#gh-dark-mode-only"><img src=".github/window-dark.png" alt="Watch the video of Pi Utility. The picture shows a Raspberry Pi 5 in 3D with a name on every port."></a>
 
 ## Pins
 
