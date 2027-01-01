@@ -2,6 +2,11 @@
 
 See what every pin and port of your Raspberry Pi can do and what is connected to it, and choose how it starts.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/window-dark.png">
+  <img src=".github/window-light.png" alt="A Raspberry Pi 5 in 3D with a name on every port, and a list of what they can do below.">
+</picture>
+
 - **Every pin explained.** Click a pin to see all its jobs, such as I²C, PWM or a clock, which one it does at the moment for which program, and whether there is voltage on it.
 - **Find a pin.** Type a name, a number or a signal such as SDA. The pins light up on the board.
 - **Every port in 3D.** Choose a port and the board turns to it. The cable or card that belongs there slides in, with what the port can do below. If there are several ports of a kind, such as USB, click the one you mean. Its plug goes in and the others wait.
