@@ -52,11 +52,12 @@ See what every pin and port of your Raspberry Pi can do, and choose how it start
 
 ## Boards
 
-- Raspberry Pi 5
-- Raspberry Pi 500 and 500+
-- Compute Module 5, with and without its IO Board
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/boards-dark.png">
+  <img src=".github/boards-light.png" alt="Raspberry Pi 5, 500 and 500+ next to each other, and a Compute Module 5 that floats above its IO Board.">
+</picture>
 
-The app shows the board it runs on. To look at another one, use the menu at the bottom of the sidebar.
+Pi Utility shows the Raspberry Pi it runs on. To look at another one, use the menu at the bottom of the sidebar. The Compute Module 5 is there with and without its IO Board.
 
 ## Install
 
