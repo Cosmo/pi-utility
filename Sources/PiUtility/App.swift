@@ -127,11 +127,15 @@ struct Main: View {
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 0) {
-                List(selection: selection) {
-                    Label(model.overviewName, systemImage: Page.overview.symbol).tag(Page.overview)
-                    ForEach(model.sections, id: \.name) { section in
-                        Section(section.name) { ForEach(section.pages) { Label($0.rawValue, systemImage: $0.symbol) } }
+                ScrollViewReader { list in
+                    List(selection: selection) {
+                        Label(model.overviewName, systemImage: Page.overview.symbol).tag(Page.overview).id(Page.overview.id)
+                        ForEach(model.sections, id: \.name) { section in
+                            Section(section.name) { ForEach(section.pages) { Label($0.rawValue, systemImage: $0.symbol) } }
+                        }
                     }
+                    // You can also open a page on the board, and then its entry may be out of view.
+                    .onChange(of: page?.entry) { if let entry = page?.entry { withAnimation { list.scrollTo(entry.id) } } }
                 }
                 BoardRow(choice: $choice)
             }
