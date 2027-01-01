@@ -235,6 +235,8 @@ private struct OrderList: View {
                     .overlay(alignment: .bottom) { if index < chip.places.count - 1 { Divider() } }
                     .background { if dragged == place.id { RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)).shadow(color: .black.opacity(0.25), radius: 5, y: 2).padding(.horizontal, -6) } }
                     .offset(y: dragged == place.id ? offset : 0).zIndex(dragged == place.id ? 1 : 0)
+                    // The others glide, but this one stays under the pointer.
+                    .transaction { if dragged == place.id { $0.animation = nil } }
                     .highPriorityGesture(drag(place)).allowsWindowActivationEvents(true)
                     .accessibilityElement(children: .combine)
                     .accessibilityAction(named: "Move Up") { if index > 0 { chip.move(index, to: index - 1) } }.accessibilityAction(named: "Move Down") { if index < chip.places.count - 1 { chip.move(index, to: index + 1) } }
