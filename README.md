@@ -17,7 +17,7 @@ Live information and the EEPROM are available on a Raspberry Pi with [Pectin](ht
 <a href=".github/pins-dark.png#gh-dark-mode-only"><img src=".github/pins-dark.png" alt="The header of a Raspberry Pi 5. One pin is blue, and a window next to it lists its seven functions."></a>
 
 - **View the functions of a pin:** Click the pin. You also see what's using it, and whether it's on or off.
-- **Find a pin:** Enter a name, number, or signal in the search field. Matching pins light up on the board.
+- **Find a pin:** Enter a name, number, or signal in the search field. Matching pins light up on the board. To look for only a pin number or only a GPIO number, enter `pin:7` or `gpio:7`.
 - **Identify I²C devices:** Click I²C in the sidebar. Connected devices appear by name.
 
 ## Ports

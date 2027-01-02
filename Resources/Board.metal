@@ -175,6 +175,22 @@ fragment half4 footPixel(Disc in [[stage_in]], constant View &view [[buffer(0)]]
     return half4(mix(in.color.rgb, in.edge, outer), 1) * cover * in.color.a * inside(in.position.y, view);
 }
 
+struct Dark { float4 position [[position]]; };
+struct Spot { float4 line, look; };   // look.x: how far the ring is away, y: how strong
+
+vertex Dark darkCorner(uint id [[vertex_id]]) { return {float4(float2(id & 1, id >> 1) * 2 - 1, 0.5, 1)}; }
+
+/// The board gets darker, apart from a soft light around the pins that the search found.
+fragment half4 darkPixel(Dark in [[stage_in]], constant float2 &amount [[buffer(1)]], const device Spot *spots [[buffer(2)]]) {
+    float light = 0;
+    for (uint i = 0; i < uint(amount.y); i++) {
+        float4 line = spots[i].line, look = spots[i].look;
+        float2 way = line.zw - line.xy, p = in.position.xy - line.xy;
+        light = max(light, look.y * (1 - smoothstep(1.0, 2.0, length(p - way * saturate(dot(p, way) / max(dot(way, way), 1e-4))) / look.x)));
+    }
+    return half4(0, 0, 0, half(amount.x * (1 - light)));
+}
+
 struct Mark { float4 box, part, color, kind; };   // See Marks.Shape
 struct Ink { float4 position [[position]]; float2 at; float4 part [[flat]]; half4 color [[flat]]; float4 box [[flat]]; float2 kind [[flat]]; };
 

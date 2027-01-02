@@ -125,7 +125,7 @@ extension Model {
                 // Nothing goes here without opening the case.
             ].merging(opens ? [.pcie: ("inside", close(mm(84, 38, board), 120, 69)), .battery: ("inside", close(mm(78, 48, board), 104, 60)), .uart: ("inside", close(mm(206, 28, board), 78, 45))] : [:]) { $1 },
             // From behind, pin 1 is at the upper right.
-            header: .rows(first: mm(header + 9.5 * 2.54, back + 1.5, floor + z - 0.1 + 1.27), column: -2.54, out: mm(0, 0, -1), reach: z + 0.6, foot: foot, side: .bottom, facing: [0, -1, 0]),
+            header: .rows(first: mm(header + 9.5 * 2.54, back + 1.5, floor + z - 0.1 + 1.27), column: -2.54, out: mm(0, 0, -1), reach: z + 0.6, foot: foot, side: .bottom, facing: [0, -1, 0], covered: 3.5),
             sections: [("Header", Page.header), ("Ports", [.ethernet, .usb, .card, .hdmi, .power])] + (opens ? [("Inside", [.pcie, .battery, .uart])] : []) + [("System", Page.system), ("Settings", Page.settings)],
             exposure: 0.76, table: floor - 0.02,
             size: Box((center.x - width / 2)...(center.x + width / 2), back...2 * center.y, floor...floor + (opens ? 35.8 : 23))

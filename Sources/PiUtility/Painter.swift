@@ -10,7 +10,7 @@ final class Painter: @unchecked Sendable {
     static let format = MTLPixelFormat.bgra8Unorm, depthFormat = MTLPixelFormat.depth32Float, samples = 4
 
     let device: MTLDevice, nothing: MTLTexture
-    private let queue: MTLCommandQueue, board: MTLRenderPipelineState, solid: MTLRenderPipelineState, soft: MTLRenderPipelineState, table: MTLRenderPipelineState, glow: MTLRenderPipelineState, foot: MTLRenderPipelineState, marks: MTLRenderPipelineState, near: MTLDepthStencilState, same: MTLDepthStencilState, below: MTLDepthStencilState, over: MTLDepthStencilState
+    private let queue: MTLCommandQueue, board: MTLRenderPipelineState, solid: MTLRenderPipelineState, soft: MTLRenderPipelineState, table: MTLRenderPipelineState, glow: MTLRenderPipelineState, foot: MTLRenderPipelineState, marks: MTLRenderPipelineState, dark: MTLRenderPipelineState, near: MTLDepthStencilState, same: MTLDepthStencilState, below: MTLDepthStencilState, over: MTLDepthStencilState
 
     private init?() {
         let options = MTLCompileOptions()
@@ -20,19 +20,20 @@ final class Painter: @unchecked Sendable {
         let corner = MTLVertexDescriptor()
         for (index, (format, offset)) in [(MTLVertexFormat.ushort4, 0), (.short2Normalized, 8), (.uchar4Normalized, 12), (.uchar4Normalized, 16)].enumerated() { (corner.attributes[index].format, corner.attributes[index].offset) = (format, offset) }
         corner.layouts[0].stride = 20
-        func pipeline(_ vertex: String, _ fragment: String, corner: MTLVertexDescriptor?, isSoft: Bool = true, isSeen: Bool = true) -> MTLRenderPipelineState? {
+        func pipeline(_ vertex: String, _ fragment: String, corner: MTLVertexDescriptor?, isSoft: Bool = true, isSeen: Bool = true, keepsShape: Bool = false) -> MTLRenderPipelineState? {
             let what = MTLRenderPipelineDescriptor(), color = what.colorAttachments[0]!
             (what.vertexFunction, what.fragmentFunction, what.vertexDescriptor) = (library.makeFunction(name: vertex), isSeen ? library.makeFunction(name: fragment) : nil, corner)
             (what.rasterSampleCount, what.depthAttachmentPixelFormat, color.pixelFormat) = (Self.samples, Self.depthFormat, Self.format)
             if !isSeen { color.writeMask = [] }
             if isSoft {
                 color.isBlendingEnabled = true
-                (color.destinationRGBBlendFactor, color.destinationAlphaBlendFactor) = (.oneMinusSourceAlpha, .oneMinusSourceAlpha)
+                (color.destinationRGBBlendFactor, color.destinationAlphaBlendFactor) = (.oneMinusSourceAlpha, keepsShape ? .one : .oneMinusSourceAlpha)
+                if keepsShape { color.sourceAlphaBlendFactor = .zero }
             }
             return try? device.makeRenderPipelineState(descriptor: what)
         }
-        guard let board = pipeline("boardCorner", "boardPixel", corner: corner, isSoft: false), let solid = pipeline("boardCorner", "boardPixel", corner: corner, isSoft: false, isSeen: false), let soft = pipeline("boardCorner", "boardPixel", corner: corner), let table = pipeline("tableCorner", "tablePixel", corner: nil), let glow = pipeline("glowCorner", "glowPixel", corner: nil), let foot = pipeline("footCorner", "footPixel", corner: nil), let marks = pipeline("markCorner", "markPixel", corner: nil) else { return nil }
-        (self.board, self.solid, self.soft, self.table, self.glow, self.foot, self.marks) = (board, solid, soft, table, glow, foot, marks)
+        guard let board = pipeline("boardCorner", "boardPixel", corner: corner, isSoft: false), let solid = pipeline("boardCorner", "boardPixel", corner: corner, isSoft: false, isSeen: false), let soft = pipeline("boardCorner", "boardPixel", corner: corner), let table = pipeline("tableCorner", "tablePixel", corner: nil), let glow = pipeline("glowCorner", "glowPixel", corner: nil), let foot = pipeline("footCorner", "footPixel", corner: nil), let marks = pipeline("markCorner", "markPixel", corner: nil), let dark = pipeline("darkCorner", "darkPixel", corner: nil, keepsShape: true) else { return nil }
+        (self.board, self.solid, self.soft, self.table, self.glow, self.foot, self.marks, self.dark) = (board, solid, soft, table, glow, foot, marks, dark)
         let depth = MTLDepthStencilDescriptor()
         (depth.depthCompareFunction, depth.isDepthWriteEnabled) = (.less, true)
         near = device.makeDepthStencilState(descriptor: depth)!
@@ -199,6 +200,15 @@ final class Painter: @unchecked Sendable {
             encoder.setVertexBytes(&place, length: MemoryLayout<SIMD4<Float>>.stride, index: 2)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
+        if let strength = picture.found.map(\.strength).max(), strength > 0 {
+            let spots = picture.found.map { pin in (SIMD4(Float(pin.tip.x), Float(pin.tip.y), Float(pin.end.x), Float(pin.end.y)) * Float(pixel), SIMD4(Float(pin.reach * pixel), Float(pin.strength), 0, 0)) }
+            var amount = SIMD2(Float(strength) * 0.5, Float(spots.count))
+            encoder.setRenderPipelineState(dark)
+            encoder.setDepthStencilState(over)
+            encoder.setFragmentBytes(&amount, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
+            encoder.setFragmentBuffer(device.makeBuffer(bytes: spots, length: MemoryLayout<(SIMD4<Float>, SIMD4<Float>)>.stride * spots.count), offset: 0, index: 2)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
         let list = picture.marks
         if !list.shapes.isEmpty, let shapes = device.makeBuffer(bytes: list.shapes, length: MemoryLayout<Marks.Shape>.stride * list.shapes.count) {
             var size = SIMD2(Float(target.width), Float(target.height))
@@ -244,6 +254,8 @@ struct Picture {
             (self.place, self.color, edge) = (place, color, max(color.x, color.y, color.z) < 0.2 ? [0.6, 0.6, 0.6, 1] : color)
         }
     }
+    /// Around these pins it stays bright while the rest gets darker.
+    var found: [FoundPin] = []
     var marks = Marks()
     /// How much of the area can be seen, and over which shares of that the picture runs out at the top and at the bottom.
     var height = Shot.tallest, top = 0.0, bottom = 0.0

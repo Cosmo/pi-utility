@@ -15,6 +15,8 @@ struct Scene3D: Sendable {
     var lit: Set<Int> = [], litParts: Set<String> = []
     /// The one of these pins that you selected. Then only this one lights up.
     var chosen: Int?
+    /// The pins that the search found. They get a ring, and everything else gets darker.
+    var found: Set<Int> = []
     var hovered: Int?, hoveredPart: String?
     /// Whether the board is this computer, so that its light is on.
     var isOn = false
@@ -86,7 +88,7 @@ final class Motion: @unchecked Sendable {
         var shot: Shot, goal: Shot, speed = Shot.zero, spring = Spring(duration: 1, bounce: 0)
         var plugs = Plugs(), mount = Way(value: 1, goal: 1)
         /// How visible rings and outlines are. They come and go softly.
-        var rings: [Int: Double] = [:], frames: [String: Double] = [:], wires: [Page: Double] = [:]
+        var rings: [Int: Double] = [:], found: [Int: Double] = [:], frames: [String: Double] = [:], wires: [Page: Double] = [:]
         /// Names sit on whole pixels once the board rests, because they are the sharpest there.
         var calm = 0.0
         var colors = Names.Colors(), size = CGSize.zero, scale = 1.0, surface: CAMetalLayer?
@@ -224,6 +226,7 @@ final class Motion: @unchecked Sendable {
         }
         let scene = state.scene
         fade(&state.rings, scene.light, scene.lit.union(scene.hovered.map { [$0] } ?? []))
+        fade(&state.found, { scene.found.contains($0) ? 1 : 0 }, scene.found)
         fade(&state.frames, { scene.litParts.contains($0) ? 1 : $0 == scene.hoveredPart ? 0.7 : 0 }, scene.litParts.union(scene.hoveredPart.map { [$0] } ?? []))
         fade(&state.wires, { $0 == scene.page ? 1 : 0 }, scene.page.wires.isEmpty && !scene.page.hasColors && scene.page != .pins ? [] : [scene.page])
         let isCalm = (state.shot - state.goal).magnitudeSquared < 0.05, calm = max(0, min(1, state.calm + (isCalm ? time : -time) * 5))
@@ -300,8 +303,9 @@ final class Motion: @unchecked Sendable {
         // Where the feet show the color of the wire, the pins stay gold and only get brighter.
         let gold = state.wires.reduce(0) { max($0, $1.key.hasColors ? $1.value : 0) }
         let tint = simd_mix(state.colors.tint, Wire.gold, SIMD4(repeating: Float(gold)))
-        let marks = names.marks(scene, shot, camera, rings: state.rings, frames: state.frames, wires: state.wires, calm: state.calm, scale: state.scale, colors: state.colors)
-        return Picture(camera: camera.tall(Shot.tallest), items: items, exposure: model.exposure, header: model.header, pins: state.rings, tint: tint, table: model.table, ground: ground, light: light, feet: feet, marks: marks, height: shot.area, top: shot.top, bottom: shot.bottom)
+        let found = model.header.found(state.found, camera)
+        let marks = names.marks(scene, shot, camera, rings: state.rings, found: found, frames: state.frames, wires: state.wires, calm: state.calm, scale: state.scale, colors: state.colors)
+        return Picture(camera: camera.tall(Shot.tallest), items: items, exposure: model.exposure, header: model.header, pins: state.rings, tint: tint, table: model.table, ground: ground, light: light, feet: feet, found: found, marks: marks, height: shot.area, top: shot.top, bottom: shot.bottom)
     }
 
     private static let appearing = 0.18

@@ -94,8 +94,10 @@ final class Names {
 
     // MARK: Marks
 
+    private static let mostRings = 10
+
     /// Everything around the board for one position of the camera.
-    func marks(_ scene: Scene3D, _ shot: Shot, _ camera: Camera, rings: [Int: Double], frames: [String: Double], wires: [Page: Double], calm: Double, scale: Double, colors: Colors) -> Marks {
+    func marks(_ scene: Scene3D, _ shot: Shot, _ camera: Camera, rings: [Int: Double], found: [FoundPin], frames: [String: Double], wires: [Page: Double], calm: Double, scale: Double, colors: Colors) -> Marks {
         if self.scale != scale { (self.scale, words, spots) = (scale, nil, [:]) }
         var marks = Marks()
 
@@ -159,6 +161,18 @@ final class Names {
             let place = camera.place(header.place(pin))
             plate(CGRect(x: place.x - reach, y: place.y - reach, width: 2 * reach, height: 2 * reach), reach, paint[pin] ?? colors.tint, strength * facing)
             plate(CGRect(x: place.x - 0.33 * reach, y: place.y - 0.33 * reach, width: 0.66 * reach, height: 0.66 * reach), 0.14 * reach, [1, 0.85, 0.5, 1], strength * facing)
+        }
+
+        // Around many pins next to each other, rings are harder to see than the pins.
+        for pin in found.count <= Self.mostRings ? found : [] {
+            let way = atan2(pin.end.y - pin.tip.y, pin.end.x - pin.tip.x)
+            let ring = [(pin.tip, way + .pi / 2), (pin.end, way - .pi / 2)].flatMap { middle, start in
+                (0...12).map { step in
+                    let angle = start + Double(step) * .pi / 12
+                    return CGPoint(x: middle.x + cos(angle) * pin.reach, y: middle.y + sin(angle) * pin.reach)
+                }
+            }
+            line(ring, 4, colors.tint, pin.strength, closed: true)
         }
 
         /// Names next to the header, far enough apart to read.

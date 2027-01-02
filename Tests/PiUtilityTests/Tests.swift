@@ -423,7 +423,7 @@ private let catalog = Catalog(kinds: try! JSONDecoder().decode([DeviceKind].self
 }
 
 @Test func searchFindsPins() {
-    func find(_ text: String) -> [Int] { HeaderPin.all.filter { $0.matches(text) }.map(\.id) }
+    func find(_ text: String) -> [Int] { HeaderPin.all.filter { PinQuery(text: text).match($0) != nil }.map(\.id) }
     #expect(find("gpio 1").isEmpty == false && find("GPIO 17") == [11] && find("gpio17") == [11])
     #expect(find("39") == [39] && find("SDA").contains(3) && find("5 V") == [2, 4] && find("xyz").isEmpty)
 }
@@ -453,12 +453,63 @@ private let catalog = Catalog(kinds: try! JSONDecoder().decode([DeviceKind].self
 }
 
 @Test func findsSignalsAsDiagramsWriteThem() {
-    func found(_ search: String) -> [Int] { HeaderPin.all.filter { $0.matches(search) }.map(\.id).sorted() }
+    func found(_ search: String) -> [Int] { HeaderPin.all.filter { PinQuery(text: search).match($0) != nil }.map(\.id).sorted() }
     for search in ["SPI1 MISO", "SPI1_MISO", "spi 1 miso"] { #expect(found(search) == [35]) }
     #expect(found("i2c3_sda") == found("I²C 3 SDA") && !found("i2c3_sda").isEmpty)
     #expect(found("GND") == found("Ground") && found("GND").count == 8)
     #expect(found("5V") == [2, 4] && found("3V3") == [1, 17] && found("3.3V") == [1, 17])
+    // SPI 2 CE1 has the same letters.
+    #expect(found("i2c").count == 18 && found("i2c") == HeaderPin.all.filter { $0.jobs.contains { $0.page == .i2c } }.map(\.id))
+    #expect(HeaderPin.contacts.contains { $0.name == "Ethernet_nLED3" && PinQuery(text: "led").match($0) != nil })
     #expect(found("") .count == 40 && found("nonsense").isEmpty)
+}
+
+@Test func filtersTellPinsAndGPIOsApart() {
+    func found(_ query: PinQuery) -> [Int] { HeaderPin.all.filter { query.match($0) != nil }.map(\.id) }
+    #expect(found(PinQuery(text: "7")) == [7, 26])
+    for text in ["pin:7", "Pin 7", "pin7", "PIN: 7"] { #expect(found(PinQuery(text: text)) == [7], "\(text)") }
+    for text in ["gpio:7", "GPIO 7", "gpio7"] { #expect(found(PinQuery(text: text)) == [26], "\(text)") }
+    #expect(found(PinQuery(text: "gpio:2,3,4")) == [3, 5, 7] && found(PinQuery(text: "pin:1, 6 gpio:2")) == [1, 3, 6])
+    #expect(found(PinQuery(text: "pin:41")).isEmpty && found(PinQuery(text: "gpio:28")).isEmpty)
+    // Until there is a number, it is a word like any other.
+    #expect(found(PinQuery(text: "gpio:")).count == 28 && PinFilter.read("GPIO_VREF").isEmpty)
+    let pin = PinFilter(kind: .pin, number: 7), gpio = PinFilter(kind: .gpio, number: 7)
+    #expect(found(PinQuery(filters: [gpio])) == [26] && found(PinQuery(filters: [pin, gpio])) == [7, 26])
+    // More text narrows it down.
+    #expect(found(PinQuery(text: "clock", filters: [pin, gpio])) == [7])
+    #expect(pin.name == "Pin 7" && gpio.name == "GPIO 7")
+}
+
+@Test func showsWhyAPinWasFound() throws {
+    func match(_ text: String, _ number: Int) throws -> PinQuery.Match { try #require(PinQuery(text: text).match(HeaderPin.all[number - 1])) }
+    func name(_ text: String, _ number: Int) throws -> Substring? { try match(text, number).name.map { HeaderPin.all[number - 1].name[$0] } }
+    #expect(try match("7", 7).isNumber && name("7", 7) == nil)
+    #expect(try !match("7", 26).isNumber && name("7", 26) == "7")
+    #expect(try match("pin:7", 7).isNumber && name("gpio:7", 26) == "GPIO 7")
+    #expect(try name("gnd", 6) == "Ground" && name("3v3", 1) == "3.3 V" && name("5v", 2) == "5 V" && name("gro", 6) == "Gro")
+    // A signal is only there if the row doesn’t show it already.
+    let sda = try match("i2c1_sda", 3)
+    #expect(sda.jobs.isEmpty && sda.signals.map { String($0.text[$0.range]) } == ["I²C 1 SDA"])
+    let i2c = try match("i2c", 3)
+    #expect(i2c.signals.isEmpty && i2c.jobs[.i2c].map { "I²C"[$0] } == "I²C")
+    #expect(PinQuery().isEmpty && PinQuery(text: " ").isEmpty && !PinQuery(filters: [PinFilter(kind: .pin, number: 1)]).isEmpty)
+}
+
+@Test(arguments: Model.all) func ringsStayOnTheVisiblePartOfAPin(_ model: Model) {
+    let header = model.header, area = CGSize(width: 820, height: 260)
+    var shot = model.shot(for: .pins)
+    for side in model.stops(for: .pins) {
+        shot.direction = side
+        let camera = Camera(shot: shot, area: area), found = header.found([1: 1, 2: 1], camera)
+        #expect(found.count == 2 && found.allSatisfy { $0.reach >= 4 && $0.strength > 0 })
+        for (pin, number) in zip(found, [1, 2]) { #expect(pin.tip == camera.place(header.place(number))) }
+        // Only one row has its whole length.
+        let long = found.map { hypot($0.end.x - $0.tip.x, $0.end.y - $0.tip.y) }, apart = hypot(found[0].tip.x - found[1].tip.x, found[0].tip.y - found[1].tip.y)
+        #expect(long.min()! <= apart)
+    }
+    // Nothing shines through the board.
+    shot.direction = Direction(yaw: 0, pitch: header.facing.z > 0 ? -90 : 90)
+    #expect(header.found([1: 1], Camera(shot: shot, area: area)).isEmpty)
 }
 
 @Test func showsOnlyWhatThePowerSupplySaysItself() {

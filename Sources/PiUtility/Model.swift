@@ -114,6 +114,8 @@ struct Header40: Sendable {
     let pitch: Double
     /// How far a pin sticks out.
     var length = 0.0
+    /// How much of the odd pins is behind the edge of a case, where no ring should go.
+    var covered = 0.0
     /// From the end of a pin to the plastic around it.
     var foot = 0.0
     let place: @Sendable (Int) -> Place
@@ -131,9 +133,9 @@ struct Header40: Sendable {
     }
 
     /// Two rows of 20. The even pins are closer to the names. `out` points from the pins to the names.
-    static func rows(first: Place, column: Double, out: Place, reach: Double, foot: Double, side: Edge, facing: SIMD3<Double> = [0, 0, 1]) -> Header40 {
+    static func rows(first: Place, column: Double, out: Place, reach: Double, foot: Double, side: Edge, facing: SIMD3<Double> = [0, 0, 1], covered: Double = 0) -> Header40 {
         let place: @Sendable (Int) -> Place = { number in first + mm(Double((number - 1) / 2) * column, 0) + out * (number % 2 == 0 ? 2.54 : 0) }
-        return Header40(pins: HeaderPin.all, facing: facing, pitch: 2.54, length: 8, foot: foot, place: place, side: side) { numbers in
+        return Header40(pins: HeaderPin.all, facing: facing, pitch: 2.54, length: 8, covered: covered, foot: foot, place: place, side: side) { numbers in
             let ends = spread(numbers.map { place($0).x }, gap: 5.2)
             return zip(numbers, ends).map { number, end in
                 let start = place(number), even = number % 2 == 0, row = even ? start : start + out * 2.54

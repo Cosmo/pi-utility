@@ -55,20 +55,6 @@ struct HeaderPin: Identifiable {
         }
     }
 
-    /// Whether the pin has this name, number or signal. "GPIO 1" does not find GPIO 12.
-    func matches(_ search: String) -> Bool {
-        let search = search.trimmingCharacters(in: .whitespaces)
-        if let number = Int(search) { return id == number || gpio == number }
-        if let gpio, search.lowercased().hasPrefix("gpio"), let number = Int(search.dropFirst(4).trimmingCharacters(in: .whitespaces)) { return gpio == number }
-        let key = Self.key(search), short = ["Ground": "GND", "3.3 V": "3V3"][name]
-        return key.isEmpty || ([name, short].compactMap(\.self) + jobs.flatMap { [$0.name] + $0.signals }).contains { Self.key($0).contains(key) }
-    }
-
-    /// Wiring diagrams write the same signal as SPI1_MISO, SPI1 MISO or SPI 1 MISO.
-    private static func key(_ text: String) -> String {
-        text.replacing("²", with: "2").filter { $0.isLetter || $0.isNumber || $0 == "." }.lowercased()
-    }
-
     private static func jobs(_ functions: String) -> [Job] {
         var signals: [Page: [String]] = [.pins: ["On or off"], .pio: ["Programmable"]]
         for function in functions.split(separator: " ") {
@@ -241,7 +227,7 @@ struct JobChip: View {
 
 /// The jobs of a pin next to each other. One view draws them all: 200 rows with a button for each job take a second to appear.
 struct JobRow: View {
-    let pin: HeaderPin, choose: (Page) -> Void
+    let pin: HeaderPin, match: PinQuery.Match?, choose: (Page) -> Void
     @State private var hovered: Page?
 
     /// Every job has its own place, so that the same jobs stand below each other.
@@ -267,7 +253,7 @@ struct JobRow: View {
 
     var body: some View {
         let chips = chips
-        JobPicture(jobs: chips.map(\.job), places: chips.map(\.place), hovered: hovered).equatable()
+        JobPicture(jobs: chips.map(\.job), places: chips.map(\.place), marks: match?.jobs ?? [:], hovered: hovered).equatable()
         .frame(width: Self.width, height: Self.height)
         // Between the chips a click selects the row.
         .contentShape(Path { path in for chip in chips { path.addPath(Capsule().path(in: chip.place)) } })
@@ -282,13 +268,13 @@ struct JobRow: View {
 
 /// Compared before drawing. The closure of the row would make it draw again every time.
 private struct JobPicture: View, Equatable {
-    let jobs: [HeaderPin.Job], places: [CGRect], hovered: Page?
+    let jobs: [HeaderPin.Job], places: [CGRect], marks: [Page: Range<String.Index>], hovered: Page?
 
     var body: some View {
         Canvas { context, _ in
             for (job, place) in zip(jobs, places) {
                 context.fill(Capsule().path(in: place), with: .color(job.page.color.opacity(hovered == job.page ? 0.5 : 0.24)))
-                context.draw(Text(job.name).font(.caption.weight(.medium)), at: CGPoint(x: place.midX, y: place.midY))
+                context.draw(Text(AttributedString(job.name, marking: marks[job.page])).font(.caption.weight(.medium)), at: CGPoint(x: place.midX, y: place.midY))
             }
         }
     }
@@ -298,10 +284,10 @@ struct PinTable: View {
     let pins: [HeaderPin]
     @Binding var selection: Int?
     @Binding var open: Int?
-    let states: [Int: PinUse], go: (Page) -> Void, search: String, isShown: Bool
+    let states: [Int: PinUse], go: (Page) -> Void, query: PinQuery, isShown: Bool
     @FocusState private var hasKeys: Bool
 
-    private var found: [HeaderPin] { search.isEmpty ? pins : pins.filter { $0.matches(search) } }
+    private var found: [HeaderPin] { query.isEmpty ? pins : pins.filter { query.match($0) != nil } }
 
     private func use(_ pin: HeaderPin) -> String {
         pin.gpio.flatMap { states[$0] }?.name(for: pin) ?? "—"
@@ -310,10 +296,13 @@ struct PinTable: View {
     var body: some View {
         ScrollViewReader { rows in
             Table(found, selection: $selection) {
-                TableColumn("Pin") { Text("\($0.id)").monospacedDigit() }.width(36)
+                TableColumn("Pin") { pin in
+                    let number = "\(pin.id)"
+                    Text(AttributedString(number, marking: query.match(pin)?.isNumber == true ? number.startIndex..<number.endIndex : nil)).monospacedDigit()
+                }.width(36)
                 TableColumn("Name") { pin in
                     HStack(spacing: 5) {
-                        Text(pin.name)
+                        Text(AttributedString(pin.name, marking: query.match(pin)?.name))
                         if let kind = pin.kind { WireDot(color: kind) }
                     }
                 }.width(pins.count > 40 ? 122 : 66)
@@ -323,7 +312,14 @@ struct PinTable: View {
                     TableColumn("Level") { PinLevel(gpio: $0.gpio) }.width(36)
                 }
                 TableColumn("Functions") { pin in
-                    JobRow(pin: pin) { if $0 == .pins { open = pin.id } else { go($0) } }
+                    let match = query.match(pin), signals = match?.signals ?? []
+                    HStack(spacing: 12) {
+                        JobRow(pin: pin, match: match) { if $0 == .pins { open = pin.id } else { go($0) } }
+                        if !signals.isEmpty {
+                            Text(signals.map { AttributedString($0.text, marking: $0.range) }.reduce(AttributedString()) { $0.characters.isEmpty ? $1 : $0 + ", " + $1 })
+                                .foregroundStyle(.secondary).lineLimit(1).help(signals.map(\.text).joined(separator: ", "))
+                        }
+                    }
                 }.width(min: JobRow.width)
             }
             .id(pins.count)
@@ -335,24 +331,13 @@ struct PinTable: View {
                 // A pin can be chosen on another page.
                 if !isShown { hasKeys = false } else if let selection { rows.scrollTo(selection, anchor: .center) }
             }
-            .overlay { if found.isEmpty { ContentUnavailableView.search(text: search) } }
-            .onChange(of: search) { if found.count == 1 { selection = found[0].id } }
+            .overlay { if found.isEmpty { ContentUnavailableView.search(text: (query.filters.map(\.name) + [query.text]).joined(separator: " ")) } }
+            .onChange(of: query) {
+                // A pin that isn’t in the list anymore would hide the ones that are.
+                if found.count == 1 { selection = found[0].id } else if !found.contains(where: { $0.id == selection }) { selection = nil }
+            }
             .onChange(of: selection) { if isShown, let selection { withAnimation { rows.scrollTo(selection, anchor: .center) } } }
         }
-    }
-}
-
-/// The search field of the pin table, which stays when the table is hidden.
-struct PinSearch: View {
-    @Binding var search: String
-    let screen: Screen
-    @FocusState private var isSearching: Bool
-
-    var body: some View {
-        Color.clear.allowsHitTesting(false)
-            .searchable(text: $search, prompt: "Name or Signal")
-            .searchFocused($isSearching)
-            .task(id: screen.isFinding) { if screen.isFinding { (isSearching, screen.isFinding) = (true, false) } }
     }
 }
 

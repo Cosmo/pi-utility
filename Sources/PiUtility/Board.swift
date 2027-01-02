@@ -2,13 +2,13 @@ import SwiftUI
 
 /// The board. `Motion` draws all of it, also the names. Here is only what reacts to the pointer, once the camera rests.
 struct Board: View {
-    let stage: Stage, page: Page, states: [Int: PinUse], isOn: Bool, found: [Int]
+    let stage: Stage, page: Page, states: [Int: PinUse], isOn: Bool, found: Set<Int>
     @Binding var selection: Int?
     @Binding var openPin: Int?
     let choosePin: (Int) -> Void, choosePart: (Part) -> Void, go: (Page) -> Void
 
     private var model: Model { stage.model }
-    private struct Marked: Equatable { let page: Page, lit: Set<Int>, chosen: Int?, parts: Set<String>, isOn: Bool }
+    private struct Marked: Equatable { let page: Page, lit: Set<Int>, chosen: Int?, found: Set<Int>, parts: Set<String>, isOn: Bool }
 
     var body: some View {
         GeometryReader { area in
@@ -33,8 +33,8 @@ struct Board: View {
         .simultaneousGesture(DragGesture(minimumDistance: 6)
             .onChanged { stage.drag(by: $0.translation) }
             .onEnded { _ in stage.drop() })
-        .onChange(of: Marked(page: page, lit: lit, chosen: chosen, parts: litParts, isOn: isOn), initial: true) { _, now in
-            stage.motion.update { ($0.page, $0.lit, $0.chosen, $0.litParts, $0.isOn) = (now.page, now.lit, now.chosen, now.parts, now.isOn) }
+        .onChange(of: Marked(page: page, lit: lit, chosen: chosen, found: page == .pins ? found : [], parts: litParts, isOn: isOn), initial: true) { _, now in
+            stage.motion.update { ($0.page, $0.lit, $0.chosen, $0.found, $0.litParts, $0.isOn) = (now.page, now.lit, now.chosen, now.found, now.parts, now.isOn) }
         }
     }
 
@@ -143,7 +143,24 @@ private struct Pointer: View {
     }
 }
 
+/// A pin that the search found: the line along the part that can be seen, how far its ring is away from that, and how visible it is.
+struct FoundPin { let tip: CGPoint, end: CGPoint, reach: Double, strength: Double }
+
 extension Header40 {
+    func found(_ strengths: [Int: Double], _ camera: Camera) -> [FoundPin] {
+        // Nothing shines through the board.
+        let facing = max(0, min(1, camera.faces(self.facing) * 6 - 0.3))
+        guard facing > 0, !strengths.isEmpty else { return [] }
+        let odd = place(1), even = place(2), a = camera.place(odd), b = camera.place(even), apart = hypot(a.x - b.x, a.y - b.y)
+        let isOddInFront = (SIMD3(odd.x - even.x, odd.y - even.y, odd.z - even.z) * camera.back).sum() > 0
+        return strengths.sorted { $0.key < $1.key }.map { pin, strength in
+            let top = place(pin), tip = camera.place(top), foot = camera.place(mm(top.x - self.facing.x * length, top.y - self.facing.y * length, top.z - self.facing.z * length))
+            // The front row hides the lower part of the back row.
+            let long = hypot(foot.x - tip.x, foot.y - tip.y), seen = (pin % 2 == 1) == isOddInFront ? long : min(long, max(0, apart - 0.2 * pitch * camera.scale)), share = long > 0.01 ? min(seen / long, pin % 2 == 1 ? 1 - covered / length : 1) : 0
+            return FoundPin(tip: tip, end: CGPoint(x: tip.x + (foot.x - tip.x) * share, y: tip.y + (foot.y - tip.y) * share), reach: (length > 0 ? 0.42 : 0.65) * pitch * camera.scale, strength: strength * facing)
+        }
+    }
+
     /// The pin at a point on the screen, from its tip down to the board. Where one stands in front of another, it is the front one.
     func pin(at point: CGPoint, _ camera: Camera) -> Int? {
         let unit = pitch / 2.54 * camera.scale

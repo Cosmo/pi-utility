@@ -158,7 +158,7 @@ struct Detail: View {
     let screen: Screen
     private var canSearch: Bool { page == .i2c && isLive && !status.isSearching }
     @State private var selectedPin: Int?
-    @State private var search = ""
+    @State private var query = PinQuery()
     @State private var openPin: Int?
     @State private var keepsPins = false
     @State private var keepsStartup = false
@@ -173,7 +173,7 @@ struct Detail: View {
     var body: some View {
         BoardAbove {
             if let stage = opened {
-                Board(stage: stage, page: page, states: isLive ? status.pins : [:], isOn: isLive, found: search.isEmpty ? [] : model.header.pins.filter { $0.matches(search) }.map(\.id), selection: $selectedPin, openPin: $openPin, choosePin: choose, choosePart: choose, go: go)
+                Board(stage: stage, page: page, states: isLive ? status.pins : [:], isOn: isLive, found: query.isEmpty ? [] : Set(model.header.pins.filter { query.match($0) != nil }.map(\.id)), selection: $selectedPin, openPin: $openPin, choosePin: choose, choosePart: choose, go: go)
                     .allowsHitTesting(!page.hasSmallBoard).accessibilityHidden(page.hasSmallBoard)
                     .opacity(page.isSettings ? 0 : 1).animation(.easeOut(duration: 0.2), value: page.isSettings)
                     .id(ObjectIdentifier(stage))
@@ -182,7 +182,7 @@ struct Detail: View {
             }
             // Building all rows takes long enough to stop the camera, so the table stays once it is there.
             if page == .pins || keepsPins {
-                PinTable(pins: model.header.pins, selection: $selectedPin, open: Binding { openPin } set: { $0.map(choose) }, states: isLive ? status.pins : [:], go: go, search: search, isShown: page == .pins)
+                PinTable(pins: model.header.pins, selection: $selectedPin, open: Binding { openPin } set: { $0.map(choose) }, states: isLive ? status.pins : [:], go: go, query: query, isShown: page == .pins)
                     .opacity(page == .pins ? 1 : 0).allowsHitTesting(page == .pins).accessibilityHidden(page != .pins)
                     .layoutValue(key: BoardAbove.Height.self, value: model.view(for: .pins).shot.area)
             }
@@ -270,7 +270,7 @@ struct Detail: View {
         case .eeprom: if isLive, let chip = ChipSettings.shared { ChipPage(chip: chip, screen: screen) } else { EEPROMFacts(model: model, go: go) }
         case .volume: VolumePage(go: go)
         case .hardware, .startup: Color.clear.allowsHitTesting(false)
-        case .pins: PinSearch(search: $search, screen: screen)
+        case .pins: PinSearch(query: $query, pins: model.header.pins, screen: screen)
         case .i2c where isLive: DeviceTable(status: status, change: change)
         case _ where model.showsPins(page): JobPins(page: page, model: model, status: isLive ? status : nil, selection: $selectedPin, change: change)
         case _ where model.powerPages.contains(page):
