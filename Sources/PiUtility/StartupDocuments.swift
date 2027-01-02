@@ -185,7 +185,7 @@ struct StartupState: Equatable, Sendable {
 
     /// Nothing turns it off.
     func set(_ setting: StartupSetting, to value: String?, on sections: Set<StartupSection>, _ undo: UndoManager?) {
-        change(undo, "Change of “\(Plain.of(setting).name)”") {
+        change(undo, tr("Change of “{value}”", tr(Plain.of(setting).name))) {
             if setting.file == .config { edit { $0.set(setting, to: value, on: sections, among: all) } } else if let index = files.firstIndex(where: { $0.file == .options }) {
                 files[index].text = StartupOptions.set(setting, isOn: value != nil, in: files[index].text, original: files[index].original)
             }
@@ -226,14 +226,14 @@ struct StartupState: Equatable, Sendable {
 
     func add(_ section: StartupSection, _ undo: UndoManager?) {
         guard !shown.contains(section) else { return chosen = [section.id] }
-        change(undo, "Adding “\(section.name)”") {
+        change(undo, tr("Adding “{value}”", tr(section.name))) {
             extra.insert(section.id)
             edit { $0.add(section) }
             chosen = [section.id]
         }
     }
     func remove(_ section: StartupSection, _ undo: UndoManager?) {
-        change(undo, "Removing “\(section.name)”") {
+        change(undo, tr("Removing “{value}”", tr(section.name))) {
             extra.remove(section.id)
             edit { $0.remove(section) }
             // Without a selection, the next change would be for everyone.

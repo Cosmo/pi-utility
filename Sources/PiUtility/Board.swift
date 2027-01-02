@@ -25,6 +25,7 @@ struct Board: View {
             }
         }
         .frame(height: stage.area)
+        .onChange(of: Language.shared.catalog.code) { stage.motion.update { _ in } }
         .clipped()
         .contentShape(.rect)
         .background {
@@ -135,10 +136,10 @@ private struct Pointer: View {
             }
             .onDisappear { motion.update { ($0.hovered, $0.hoveredPart) = (nil, nil) } }
             .onTapGesture { point in target(at: point).map { choose($0, at: point) } }
-            .help(help)
+            .help(tr(help))
             .accessibilityChildren {
-                ForEach(header?.pins ?? []) { item in Button("Pin \(item.id), \(item.name)") { choosePin(item.id) } }
-                ForEach(parts) { part in Button(part.id) { choosePart(part, nil) } }
+                ForEach(header?.pins ?? []) { item in Button(tr("Pin {value}", String(item.id)) + ", " + tr(item.name)) { choosePin(item.id) } }
+                ForEach(parts) { part in Button(tr(part.id)) { choosePart(part, nil) } }
             }
     }
 }

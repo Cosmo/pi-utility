@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS("26.0")],
     dependencies: [.package(path: "../PinoutKit")],
     targets: [
-        .executableTarget(name: "PiUtility", dependencies: ["PinoutKit"]),
+        .executableTarget(name: "PiUtility", dependencies: ["PinoutKit"], resources: [.copy("Languages")]),
         .testTarget(name: "PiUtilityTests", dependencies: ["PiUtility"]),
     ]
 )

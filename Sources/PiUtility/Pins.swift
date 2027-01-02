@@ -139,9 +139,9 @@ enum PinUse: Equatable {
 
     func description(of pin: HeaderPin) -> String {
         switch self {
-        case .free: "Available"
-        case .reserved: "Used by \(pin.use ?? "the system")"
-        case .app(let program, let page): "Used by \(program ?? "another app")" + (page.map { " for \($0.rawValue)" } ?? "")
+        case .free: tr("Available")
+        case .reserved: tr("Used by {value}", tr(pin.use ?? "the system"))
+        case .app(let program, let page): tr("Used by {value}", program ?? tr("another app")) + (page.map { tr(" for {value}", tr($0.rawValue)) } ?? "")
         }
     }
 }
@@ -153,35 +153,35 @@ struct PinDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(pin.name).font(.title2.bold())
+                Text(tr(pin.name)).font(.title2.bold())
                 HStack(spacing: 0) {
-                    Text("Pin \(pin.id)" + (state.map { " · " + $0.description(of: pin) } ?? ""))
+                    Text(tr("Pin {value}", String(pin.id)) + (state.map { " · " + $0.description(of: pin) } ?? ""))
                     if state != nil { PinLevel(gpio: pin.gpio, prefix: " · ") }
                 }
                 .foregroundStyle(.secondary)
             }
             if pin.jobs.isEmpty {
-                Text(pin.purpose).fixedSize(horizontal: false, vertical: true)
+                Text(tr(pin.purpose)).fixedSize(horizontal: false, vertical: true)
             } else {
                 HStack(spacing: 24) {
                     Chart(pin.jobs) { job in
                         SectorMark(angle: .value("Share", 1), innerRadius: .ratio(0.66), angularInset: 1.5)
                             .cornerRadius(3)
                             .foregroundStyle(job.page.color)
-                            .accessibilityLabel(job.name)
+                            .accessibilityLabel(tr(job.name))
                     }
                     .frame(width: 132, height: 132)
                     .overlay {
                         VStack(spacing: 0) {
                             Text("\(pin.jobs.count)").font(.title.bold())
-                            Text(pin.jobs.count == 1 ? "Function" : "Functions").font(.callout).foregroundStyle(.secondary)
+                            Text(tr(pin.jobs.count == 1 ? "Function" : "Functions")).font(.callout).foregroundStyle(.secondary)
                         }
                     }
                     Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                         ForEach(pin.jobs) { job in
                             GridRow {
                                 JobChip(job: job) { go(job.page) }
-                                Text(job.signals.joined(separator: ", ")).foregroundStyle(.secondary)
+                                Text(job.signals.map(tr).joined(separator: ", ")).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -202,7 +202,7 @@ struct PinLevel: View {
 
     var body: some View {
         if let gpio, let isHigh = status?.levels[gpio] {
-            Text(prefix + (isHigh ? "High" : "Low")).foregroundStyle(.secondary).help(isHigh ? "3.3 V" : "0 V")
+            Text(prefix + tr(isHigh ? "High" : "Low")).foregroundStyle(.secondary).help(isHigh ? "3.3 V" : "0 V")
         }
     }
 }
@@ -214,14 +214,14 @@ struct JobChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(job.name).font(.caption.weight(.medium)).lineLimit(1).fixedSize()
+            Text(tr(job.name)).font(.caption.weight(.medium)).lineLimit(1).fixedSize()
                 .padding(.horizontal, 7).padding(.vertical, 2)
                 .background(job.page.color.opacity(hovered ? 0.5 : 0.24), in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-        .help(job.signals.joined(separator: ", "))
+        .help(job.signals.map(tr).joined(separator: ", "))
     }
 }
 
@@ -231,19 +231,24 @@ struct JobRow: View {
     @State private var hovered: Page?
 
     /// Every job has its own place, so that the same jobs stand below each other.
-    private static let places: [Page: CGRect] = {
+    private static var cachedPlaces: (code: String, frames: [Page: CGRect])?
+    private static var places: [Page: CGRect] {
+        let code = Language.shared.catalog.code
+        if let cachedPlaces, cachedPlaces.code == code { return cachedPlaces.frames }
         var x = 0.0
-        return Dictionary(uniqueKeysWithValues: Page.header.filter { $0 != .powerPins }.map { page in
+        let frames = Dictionary(uniqueKeysWithValues: Page.header.filter { $0 != .powerPins }.map { page in
             let place = CGRect(x: x, y: 0, width: width(of: page), height: height)
             x = place.maxX + 4
             return (page, place)
         })
-    }()
-    static let width = (places.values.map(\.maxX).max() ?? 0).rounded(.up)
+        cachedPlaces = (code, frames)
+        return frames
+    }
+    static var width: Double { (places.values.map(\.maxX).max() ?? 0).rounded(.up) }
     private static let height = 17.0
     private static func width(of page: Page) -> Double {
         let font = NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize, weight: .medium)
-        return (HeaderPin.Job(page: page, signals: []).name as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 14
+        return (tr(HeaderPin.Job(page: page, signals: []).name) as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 14
     }
 
     private var chips: [(job: HeaderPin.Job, place: CGRect)] {
@@ -253,14 +258,14 @@ struct JobRow: View {
 
     var body: some View {
         let chips = chips
-        JobPicture(jobs: chips.map(\.job), places: chips.map(\.place), marks: match?.jobs ?? [:], hovered: hovered).equatable()
+        JobPicture(language: Language.shared.catalog.code, jobs: chips.map(\.job), places: chips.map(\.place), marks: match?.jobs ?? [:], hovered: hovered).equatable()
         .frame(width: Self.width, height: Self.height)
         // Between the chips a click selects the row.
         .contentShape(Path { path in for chip in chips { path.addPath(Capsule().path(in: chip.place)) } })
         .onTapGesture { point in if let page = page(at: point) { choose(page) } }
         .onContinuousHover { if case .active(let point) = $0 { hovered = page(at: point) } else { hovered = nil } }
-        .help(pin.jobs.first { $0.page == hovered }?.signals.joined(separator: ", ") ?? "")
-        .accessibilityRepresentation { HStack { ForEach(chips, id: \.job.page) { chip in Button(chip.job.name) { choose(chip.job.page) } } } }
+        .help(pin.jobs.first { $0.page == hovered }?.signals.map(tr).joined(separator: ", ") ?? "")
+        .accessibilityRepresentation { HStack { ForEach(chips, id: \.job.page) { chip in Button(tr(chip.job.name)) { choose(chip.job.page) } } } }
     }
 
     private func page(at point: CGPoint) -> Page? { chips.first { $0.place.contains(point) }?.job.page }
@@ -268,13 +273,14 @@ struct JobRow: View {
 
 /// Compared before drawing. The closure of the row would make it draw again every time.
 private struct JobPicture: View, Equatable {
+    let language: String
     let jobs: [HeaderPin.Job], places: [CGRect], marks: [Page: Range<String.Index>], hovered: Page?
 
     var body: some View {
         Canvas { context, _ in
             for (job, place) in zip(jobs, places) {
                 context.fill(Capsule().path(in: place), with: .color(job.page.color.opacity(hovered == job.page ? 0.5 : 0.24)))
-                context.draw(Text(AttributedString(job.name, marking: marks[job.page])).font(.caption.weight(.medium)), at: CGPoint(x: place.midX, y: place.midY))
+                context.draw(Text(AttributedString(localizing: job.name, marking: marks[job.page])).font(.caption.weight(.medium)), at: CGPoint(x: place.midX, y: place.midY))
             }
         }
     }
@@ -296,27 +302,27 @@ struct PinTable: View {
     var body: some View {
         ScrollViewReader { rows in
             Table(found, selection: $selection) {
-                TableColumn("Pin") { pin in
+                TableColumn(tr("Pin")) { pin in
                     let number = "\(pin.id)"
                     Text(AttributedString(number, marking: query.match(pin)?.isNumber == true ? number.startIndex..<number.endIndex : nil)).monospacedDigit()
                 }.width(36)
-                TableColumn("Name") { pin in
+                TableColumn(tr("Name")) { pin in
                     HStack(spacing: 5) {
-                        Text(AttributedString(pin.name, marking: query.match(pin)?.name))
+                        Text(AttributedString(localizing: pin.name, marking: query.match(pin)?.name))
                         if let kind = pin.kind { WireDot(color: kind) }
                     }
                 }.width(pins.count > 40 ? 122 : 66)
                 // Only your own board can tell.
                 if !states.isEmpty {
-                    TableColumn("Used By") { Text(use($0)).foregroundStyle(.secondary) }.width(pins.count > 40 ? 62 : 84)
-                    TableColumn("Level") { PinLevel(gpio: $0.gpio) }.width(36)
+                    TableColumn(tr("Used By")) { Text(tr(use($0))).foregroundStyle(.secondary) }.width(pins.count > 40 ? 62 : 84)
+                    TableColumn(tr("Level")) { PinLevel(gpio: $0.gpio) }.width(36)
                 }
-                TableColumn("Functions") { pin in
+                TableColumn(tr("Functions")) { pin in
                     let match = query.match(pin), signals = match?.signals ?? []
                     HStack(spacing: 12) {
                         JobRow(pin: pin, match: match) { if $0 == .pins { open = pin.id } else { go($0) } }
                         if !signals.isEmpty {
-                            Text(signals.map { AttributedString($0.text, marking: $0.range) }.reduce(AttributedString()) { $0.characters.isEmpty ? $1 : $0 + ", " + $1 })
+                            Text(signals.map { AttributedString(localizing: $0.text, marking: $0.range) }.reduce(AttributedString()) { $0.characters.isEmpty ? $1 : $0 + ", " + $1 })
                                 .foregroundStyle(.secondary).lineLimit(1).help(signals.map(\.text).joined(separator: ", "))
                         }
                     }
@@ -352,31 +358,31 @@ struct JobPins: View {
             AboutText(page.isOnHeader ? page.about : page.aboutContacts)
             if let setting = page.settings.first, status?.off.contains(page) == true { OffNotice(page: page) { change(setting) } }
             Table(model.pins(for: page), selection: $selection) {
-                TableColumn("Pin") { Text("\($0.id)").monospacedDigit() }.width(36)
-                TableColumn("Name", value: \.name).width(page.isOnHeader ? 90 : 144)
+                TableColumn(tr("Pin")) { Text("\($0.id)").monospacedDigit() }.width(36)
+                TableColumn(tr("Name")) { Text(tr($0.name)) }.width(page.isOnHeader ? 90 : 144)
                 if !page.isOnHeader {
-                    TableColumn("Purpose") { Text($0.purpose).foregroundStyle(.secondary) }
+                    TableColumn(tr("Purpose")) { Text(tr($0.purpose)).foregroundStyle(.secondary) }
                 } else if page != .pio, page != .powerPins {
-                    TableColumn("Signal") { Text(signal($0)).foregroundStyle(.secondary) }.width(180)
+                    TableColumn(tr("Signal")) { Text(tr(signal($0))).foregroundStyle(.secondary) }.width(180)
                 }
                 if page.hasColors {
-                    TableColumn(page == .display ? "Color" : "Wire") { pin in
+                    TableColumn(tr(page == .display ? "Color" : "Wire")) { pin in
                         if let color = page.panelColor(of: pin) ?? page.wire(at: pin)?.color {
                             HStack(spacing: 5) {
                                 WireDot(color: color)
-                                Text(color.rawValue.capitalized).foregroundStyle(.secondary)
+                                Text(tr(color.rawValue.capitalized)).foregroundStyle(.secondary)
                             }
                         }
                     }.width(70)
                 }
                 if page == .powerPins {
-                    TableColumn("Purpose") { Text($0.purpose).foregroundStyle(.secondary) }
+                    TableColumn(tr("Purpose")) { Text(tr($0.purpose)).foregroundStyle(.secondary) }
                 }
                 if [.i2c, .spi, .serial, .sound, .display, .sd].contains(page) {
-                    TableColumn("Purpose") { Text(Signals.purpose(of: signal($0), on: page)).foregroundStyle(.secondary) }
+                    TableColumn(tr("Purpose")) { Text(tr(Signals.purpose(of: signal($0), on: page))).foregroundStyle(.secondary) }
                 }
                 if let pins = status?.pins, !pins.isEmpty, [.pwm, .clock].contains(page) {
-                    TableColumn("Status") { pin in Text(pin.gpio.flatMap { pins[$0]?.job } == page ? "On" : "Off").foregroundStyle(.secondary) }.width(90)
+                    TableColumn(tr("Status")) { pin in Text(tr(pin.gpio.flatMap { pins[$0]?.job } == page ? "On" : "Off")).foregroundStyle(.secondary) }.width(90)
                 }
             }
             .id(page)
@@ -385,7 +391,7 @@ struct JobPins: View {
     }
 
     private func signal(_ pin: HeaderPin) -> String {
-        page.wire(at: pin)?.name ?? pin.jobs.first { $0.page == page }?.signals.joined(separator: ", ") ?? ""
+        page.wire(at: pin)?.name ?? pin.jobs.first { $0.page == page }?.signals.map(tr).joined(separator: ", ") ?? ""
     }
 }
 
@@ -399,9 +405,9 @@ private struct OffNotice: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: page.symbol).foregroundStyle(.secondary)
-            Text(page == .sound ? "No sound card is turned on." : "\(page.rawValue) is turned off.")
+            Text(page == .sound ? tr("No sound card is turned on.") : tr("{value} is turned off.", tr(page.rawValue)))
             Spacer()
-            Button("Open Hardware Settings", action: open)
+            Button(tr("Open Hardware Settings"), action: open)
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))

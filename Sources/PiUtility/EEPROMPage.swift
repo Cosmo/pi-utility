@@ -13,17 +13,17 @@ struct ChipPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Settings", selection: $tab) { ForEach(ChipSetting.Tab.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 4).padding(.bottom, 8)
+            Picker(tr("Settings"), selection: $tab) { ForEach(ChipSetting.Tab.allCases) { Text(tr($0.rawValue)).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 4).padding(.bottom, 8)
             Form {
                 if tab == .startup { order }
                 if tab == .versions { VersionRows(chip: chip) { isApplying = chip.canApply } }
                 ForEach(ChipSetting.groups.filter { $0.tab == tab }, id: \.name) { group in
                     let settings = group.settings.filter { $0.fits(chip.model.id) }
-                    Section(group.name == "microSD Card" && chip.model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : group.name) { ForEach(settings) { row($0, isIndented: settings.contains(where: \.isToggle)) } }
+                    Section(tr(group.name == "microSD Card" && chip.model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : group.name)) { ForEach(settings) { row($0, isIndented: settings.contains(where: \.isToggle)) } }
                 }
                 let others = chip.now.others(than: ChipSetting.known.subtracting(ChipSetting.groups.flatMap(\.settings).filter { !$0.fits(chip.model.id) }.map(\.key)))
                 if tab == .trouble, !others.isEmpty {
-                    Section { VStack(alignment: .leading, spacing: 5) { ForEach(others.indices, id: \.self) { code(others[$0]) } } } header: { Text("More Settings") } footer: { Text("This app doesn’t change these.").foregroundStyle(.secondary) }
+                    Section { VStack(alignment: .leading, spacing: 5) { ForEach(others.indices, id: \.self) { code(others[$0]) } } } header: { Text(tr("More Settings")) } footer: { Text(tr("This app doesn’t change these.")).foregroundStyle(.secondary) }
                 }
             }
             .formStyle(.grouped).id(tab)
@@ -34,18 +34,18 @@ struct ChipPage: View {
         .onDisappear { screen.apply = nil }
         .task(id: boot.folder) { await chip.check() }
         .sheet(isPresented: $isApplying) { ChipSheet(chip: chip) }
-        .confirmationDialog("Are you sure you want to restart your Raspberry Pi now?", isPresented: $isRestarting) { Button("Restart") { Task { await restart() } } } message: { Text("Keep the power connected until macOS has started.") }
-        .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(problem?.reason ?? "") }
+        .confirmationDialog(tr("Are you sure you want to restart your Raspberry Pi now?"), isPresented: $isRestarting) { Button(tr("Restart")) { Task { await restart() } } } message: { Text(tr("Keep the power connected until macOS has started.")) }
+        .alert(tr(problem?.title ?? ""), isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(tr(problem?.reason ?? "")) }
     }
 
     @ViewBuilder private var order: some View {
         Section {
             OrderList(chip: chip)
-            LabeledContent("If Nothing Is Found") { Picker("If Nothing Is Found", selection: Binding { chip.end } set: { chip.finish(with: $0) }) { Text("Try Again").tag(EEPROM.Source.restart); Text("Stop").tag(EEPROM.Source.stop) }.labelsHidden().fixedSize() }
+            LabeledContent(tr("If Nothing Is Found")) { Picker(tr("If Nothing Is Found"), selection: Binding { chip.end } set: { chip.finish(with: $0) }) { Text(tr("Try Again")).tag(EEPROM.Source.restart); Text(tr("Stop")).tag(EEPROM.Source.stop) }.labelsHidden().fixedSize() }
         } header: {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Boot Order")
-                Text("Your Raspberry Pi starts from the first one with a system. Drag to change the order.").font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary)
+                Text(tr("Boot Order"))
+                Text(tr("Your Raspberry Pi starts from the first one with a system. Drag to change the order.")).font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary)
             }
         } footer: { if let blocked = chip.blocked { Warned(text: blocked) } }
     }
@@ -56,15 +56,15 @@ struct ChipPage: View {
         let value = chip.value(setting), warning = warning(setting, value)
         return HStack(spacing: 10) {
             if case .toggle(let on, let off) = setting.control {
-                Toggle(setting.name, isOn: Binding { value == on } set: { chip.set(setting, to: $0 ? on : off) }).toggleStyle(.checkbox).labelsHidden()
+                Toggle(tr(setting.name), isOn: Binding { value == on } set: { chip.set(setting, to: $0 ? on : off) }).toggleStyle(.checkbox).labelsHidden()
             } else if isIndented { Color.clear.frame(width: 16, height: 16) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(setting.name)
-                if let warning { Warned(text: warning) } else if let about = setting.about, setting.key != "WAIT_FOR_POWER_BUTTON" || !chip.isOn("POWER_OFF_ON_HALT") { Text(about).font(.subheadline).foregroundStyle(.secondary) }
+                Text(tr(setting.name))
+                if let warning { Warned(text: warning) } else if let about = setting.about, setting.key != "WAIT_FOR_POWER_BUTTON" || !chip.isOn("POWER_OFF_ON_HALT") { Text(tr(about)).font(.subheadline).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 12)
             control(setting, value)
-            Button("About \(setting.name)", systemImage: "info.circle") { info = info == setting.key ? nil : setting.key }.labelStyle(.iconOnly).buttonStyle(.borderless).font(.system(size: 15))
+            Button(tr("About {value}", tr(setting.name)), systemImage: "info.circle") { info = info == setting.key ? nil : setting.key }.labelStyle(.iconOnly).buttonStyle(.borderless).font(.system(size: 15))
                 .popover(isPresented: Binding { info == setting.key } set: { if !$0, info == setting.key { info = nil } }, arrowEdge: .trailing) { details(setting) }
         }
     }
@@ -76,18 +76,18 @@ struct ChipPage: View {
             // A picker leaves out the notes below the names.
             PopUpLabel(value: setting.word(value)).overlay { MenuButton(label: setting.name, value: setting.word(value)) { menu(choices, value, setting) } }
         case .number(let range, let unit, let scale): NumberField(name: setting.name, value: change, range: range, unit: unit, scale: scale)
-        case .text(let empty, _): TextField(setting.name, text: change, prompt: Text(empty)).labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 210)
+        case .text(let empty, _): TextField(tr(setting.name), text: change, prompt: Text(tr(empty))).labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 210)
         case .flags(let flags):
             let on = ChipSetting.number(value)
-            Menu(on == 0 ? "None" : on == flags.reduce(0) { $0 | $1.bit } ? "All" : "\(on.nonzeroBitCount) of \(flags.count)") {
-                ForEach(flags, id: \.bit) { flag in Toggle(flag.word, isOn: Binding { on & flag.bit != 0 } set: { chip.set(setting, to: $0 ? "0x" + String(on | flag.bit, radix: 16) : on & ~flag.bit == 0 ? "0" : "0x" + String(on & ~flag.bit, radix: 16)) }) }
+            Menu(on == 0 ? tr("None") : on == flags.reduce(0) { $0 | $1.bit } ? tr("All") : tr("{value} of {total}", on.nonzeroBitCount, flags.count)) {
+                ForEach(flags, id: \.bit) { flag in Toggle(tr(flag.word), isOn: Binding { on & flag.bit != 0 } set: { chip.set(setting, to: $0 ? "0x" + String(on | flag.bit, radix: 16) : on & ~flag.bit == 0 ? "0" : "0x" + String(on & ~flag.bit, radix: 16)) }) }
             }
             .fixedSize()
         case .certificate:
             HStack {
-                Text(value.isEmpty ? "None" : "Custom").foregroundStyle(.secondary)
-                if !value.isEmpty { Button("Remove") { chip.use(certificate: nil) } }
-                Button("Choose…", action: chooseCertificate)
+                Text(tr(value.isEmpty ? "None" : "Custom")).foregroundStyle(.secondary)
+                if !value.isEmpty { Button(tr("Remove")) { chip.use(certificate: nil) } }
+                Button(tr("Choose…"), action: chooseCertificate)
             }
         }
     }
@@ -115,14 +115,14 @@ struct ChipPage: View {
 
     private func details(_ setting: ChipSetting) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(setting.name).font(.headline)
-            ForEach(setting.info, id: \.self) { Text(LocalizedStringKey($0)).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true) }
+            Text(tr(setting.name)).font(.headline)
+            ForEach(setting.info, id: \.self) { Text(LocalizedStringKey(tr($0))).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true) }
             Divider().padding(.vertical, 4)
-            Text("In the EEPROM:").font(.subheadline).foregroundStyle(.secondary)
+            Text(tr("In the EEPROM:")).font(.subheadline).foregroundStyle(.secondary)
             if let value = chip.now[setting.key] { code("\(setting.key)=\(value)") } else {
                 let standard = setting.standard(chip.model.id)
                 code(setting.key)
-                Text(standard.isEmpty ? "Not set" : "Not set, counts as \(standard)").font(.subheadline).foregroundStyle(.secondary)
+                Text(tr(standard.isEmpty ? "Not set" : tr("Not set, counts as {value}", tr(standard)))).font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .padding(16).frame(width: 360, alignment: .leading).background { Color(nsColor: .windowBackgroundColor).padding(-20) }
@@ -132,23 +132,23 @@ struct ChipPage: View {
     private var bar: some View {
         let count = chip.changes.count
         return HStack(spacing: 10) {
-            Button("Restore Defaults") { withAnimation { chip.restoreDefaults() } }
+            Button(tr("Restore Defaults")) { withAnimation { chip.restoreDefaults() } }
             Spacer(minLength: 16)
             if chip.isBusy || boot.isBusy { ProgressView().controlSize(.small) }
             if count > 0 {
-                if let refusal = chip.refusal { status(refusal, "exclamationmark.triangle.fill", .yellow) } else { status(count == 1 ? "1 change" : "\(count) changes") }
-                Button("Revert") { withAnimation { chip.revert() } }
-                Button("Apply…") { isApplying = true }.buttonStyle(.borderedProminent).disabled(!chip.canApply)
+                if let refusal = chip.refusal { status(refusal, "exclamationmark.triangle.fill", .yellow) } else { status(count == 1 ? "1 change" : tr("{value} changes", String(count))) }
+                Button(tr("Revert")) { withAnimation { chip.revert() } }
+                Button(tr("Apply…")) { isApplying = true }.buttonStyle(.borderedProminent).disabled(!chip.canApply)
             } else {
                 switch chip.state {
                 case .waiting:
                     if let problem = boot.problem { status(problem, "exclamationmark.triangle.fill", .yellow) } else { status("Restart to change the EEPROM", "checkmark.circle.fill", .green) }
-                    Button("Don’t Change") { Task { await cancel() } }
-                    Button("Restart…") { isRestarting = true }.buttonStyle(.borderedProminent)
+                    Button(tr("Don’t Change")) { Task { await cancel() } }
+                    Button(tr("Restart…")) { isRestarting = true }.buttonStyle(.borderedProminent)
                 case .failed:
                     status("The EEPROM wasn’t changed", "exclamationmark.triangle.fill", .yellow)
-                    Button("OK") { chip.finishFailure(tryAgain: false) }
-                    Button("Try Again") { withAnimation { chip.finishFailure(tryAgain: true) } }.buttonStyle(.borderedProminent)
+                    Button(tr("OK")) { chip.finishFailure(tryAgain: false) }
+                    Button(tr("Try Again")) { withAnimation { chip.finishFailure(tryAgain: true) } }.buttonStyle(.borderedProminent)
                 case .nothing: if let refusal = chip.refusal { status(refusal, "exclamationmark.triangle.fill", .yellow) } else { status("No changes") }
                 }
             }
@@ -158,7 +158,7 @@ struct ChipPage: View {
     private func status(_ text: String, _ symbol: String? = nil, _ color: Color = .secondary) -> some View {
         HStack(spacing: 5) {
             if let symbol { Image(systemName: symbol).foregroundStyle(color) }
-            Text(text).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Text(tr(text)).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -178,7 +178,7 @@ struct ChipPage: View {
         guard panel.runModal() == .OK, let file = panel.url else { return }
         // The chip has little room for it, and can only read this format.
         guard let data = try? Data(contentsOf: file), data.count <= EEPROMImage.longestCertificate, SecCertificateCreateWithData(nil, data as CFData) != nil else {
-            return problem = ("“\(file.lastPathComponent)” can’t be used.", "Choose a certificate in DER format that isn’t larger than 2 KB.")
+            return problem = (tr("“{value}” can’t be used.", file.lastPathComponent), "Choose a certificate in DER format that isn’t larger than 2 KB.")
         }
         chip.use(certificate: data)
     }
@@ -203,7 +203,7 @@ extension ChipSetting { var isToggle: Bool { if case .toggle = control { true } 
 
 private struct Warned: View {
     let text: String
-    var body: some View { HStack(alignment: .firstTextBaseline, spacing: 4) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow); Text(text).foregroundStyle(.secondary) }.font(.subheadline) }
+    var body: some View { HStack(alignment: .firstTextBaseline, spacing: 4) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow); Text(tr(text)).foregroundStyle(.secondary) }.font(.subheadline) }
 }
 
 /// Takes the closest number that the chip allows.
@@ -215,7 +215,7 @@ private struct NumberField: View {
         HStack(spacing: 5) {
             TextField(name, value: Binding { (Double(value) ?? 0) / scale } set: { value = String(Int((min(max($0, range.lowerBound), range.upperBound) * scale).rounded())) }, format: .number.grouping(.never))
                 .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).monospacedDigit().frame(width: 64)
-            if !unit.isEmpty { Text(unit).foregroundStyle(.secondary) }
+            if !unit.isEmpty { Text(tr(unit)).foregroundStyle(.secondary) }
         }
     }
 }
@@ -248,11 +248,11 @@ private struct OrderList: View {
     private func row(_ place: ChipSettings.Place) -> some View {
         let isStart = place.source == chip.start
         return HStack(spacing: 10) {
-            Toggle(place.source.name, isOn: Binding { place.isOn } set: { chip.turn(place, on: $0) }).toggleStyle(.checkbox).labelsHidden().disabled(chip.isNeeded(place))
-                .help(isStart ? "macOS starts from this disk, so you can’t turn it off." : "")
-            Text(place.source == .card && chip.model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : place.source.name).foregroundStyle(place.isOn ? .primary : .secondary)
+            Toggle(tr(place.source.name), isOn: Binding { place.isOn } set: { chip.turn(place, on: $0) }).toggleStyle(.checkbox).labelsHidden().disabled(chip.isNeeded(place))
+                .help(isStart ? tr("macOS starts from this disk, so you can’t turn it off.") : "")
+            Text(tr(place.source == .card && chip.model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : place.source.name)).foregroundStyle(place.isOn ? .primary : .secondary)
             Spacer()
-            if isStart { Text("Current Startup Disk").foregroundStyle(.secondary) }
+            if isStart { Text(tr("Current Startup Disk")).foregroundStyle(.secondary) }
             Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).accessibilityHidden(true)
         }
         .contentShape(.rect)
@@ -289,11 +289,11 @@ private struct VersionRows: View {
                 HStack(spacing: 10) {
                     Image(systemName: isNew ? "arrow.down.circle.fill" : "checkmark.circle.fill").font(.system(size: 24)).foregroundStyle(isNew ? AnyShapeStyle(.tint) : AnyShapeStyle(.green)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(isNew ? "Update Available" : "Up to Date")
+                        Text(tr(isNew ? "Update Available" : "Up to Date"))
                         Text((isNew ? newest : version).words).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 12)
-                    if isNew { Button("Update…") { chip.target = newest; apply() } }
+                    if isNew { Button(tr("Update…")) { chip.target = newest; apply() } }
                 }
             }
         }
@@ -301,22 +301,22 @@ private struct VersionRows: View {
             // Without the list, or a version of one’s own.
             if let version = chip.version, releases.release(version) == nil { row(version, nil) }
             ForEach(shown) { row($0.version, $0) }
-            if releases.isLoading { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking for versions…").foregroundStyle(.secondary) } }
+            if releases.isLoading { HStack(spacing: 8) { ProgressView().controlSize(.small); Text(tr("Looking for versions…")).foregroundStyle(.secondary) } }
             if releases.isOffline {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) { Text("The versions couldn’t be loaded."); Text("Check your internet connection.").font(.subheadline).foregroundStyle(.secondary) }
+                    VStack(alignment: .leading, spacing: 2) { Text(tr("The versions couldn’t be loaded.")); Text(tr("Check your internet connection.")).font(.subheadline).foregroundStyle(.secondary) }
                     Spacer()
-                    Button("Try Again") { Task { await releases.load(from: chip.world.source) } }
+                    Button(tr("Try Again")) { Task { await releases.load(from: chip.world.source) } }
                 }
             }
         } header: {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Versions")
-                    Text("Choose a newer or older version. Your settings stay the same.").font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary)
+                    Text(tr("Versions"))
+                    Text(tr("Choose a newer or older version. Your settings stay the same.")).font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Picker("Show", selection: $showsAll) { Text("Recommended").tag(false); Text("All").tag(true) }.labelsHidden().fixedSize().disabled(releases.all.isEmpty)
+                Picker(tr("Show"), selection: $showsAll) { Text(tr("Recommended")).tag(false); Text(tr("All")).tag(true) }.labelsHidden().fixedSize().disabled(releases.all.isEmpty)
             }
         }
         .task { await releases.load(from: chip.world.source) }
@@ -333,12 +333,12 @@ private struct VersionRows: View {
                         if let title = release?.title { Text(title).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail) }
                     }
                     Spacer(minLength: 12)
-                    Text(version == chip.version ? "Installed" : version == newest ? "Recommended" : newest.map { version.time > $0.time } ?? false ? "Early Version" : "").foregroundStyle(.secondary).fixedSize()
+                    Text(tr(version == chip.version ? "Installed" : version == newest ? "Recommended" : newest.map { version.time > $0.time } ?? false ? "Early Version" : "")).foregroundStyle(.secondary).fixedSize()
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
-            Button("About \(version.words)", systemImage: "info.circle") { info = info == version.day ? nil : version.day }.labelStyle(.iconOnly).buttonStyle(.borderless).font(.system(size: 15))
+            Button(tr("About {value}", tr(version.words)), systemImage: "info.circle") { info = info == version.day ? nil : version.day }.labelStyle(.iconOnly).buttonStyle(.borderless).font(.system(size: 15))
                 .popover(isPresented: Binding { info == version.day } set: { if !$0, info == version.day { info = nil } }, arrowEdge: .trailing) { details(version, release) }
         }
     }
@@ -347,11 +347,11 @@ private struct VersionRows: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(version.words).font(.headline)
             if let release, let newest = releases.recommended {
-                Text(release == newest ? "Raspberry Pi recommends this version." : release.version.time > newest.version.time ? "Raspberry Pi doesn’t recommend this version for everyone yet." : release.isRecommended ? "Raspberry Pi recommended this version until a newer one came out." : "Raspberry Pi never recommended this version for everyone.").fixedSize(horizontal: false, vertical: true)
+                Text(tr(release == newest ? "Raspberry Pi recommends this version." : release.version.time > newest.version.time ? "Raspberry Pi doesn’t recommend this version for everyone yet." : release.isRecommended ? "Raspberry Pi recommended this version until a newer one came out." : "Raspberry Pi never recommended this version for everyone.")).fixedSize(horizontal: false, vertical: true)
             }
             if let title = release?.title, let notes = release?.notes {
                 Divider().padding(.vertical, 4)
-                Text("What’s new, from Raspberry Pi:").font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("What’s new, from Raspberry Pi:")).font(.subheadline).foregroundStyle(.secondary)
                 ScrollView { Text(notes.isEmpty ? title : notes).font(.system(size: 11.5)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: 260).fixedSize(horizontal: false, vertical: true)
             }
             Divider().padding(.vertical, 4)
@@ -361,7 +361,7 @@ private struct VersionRows: View {
     }
 }
 
-extension EEPROMUpdate.Version { var words: String { time.formatted(.dateTime.year().month(.wide).day()) } }
+extension EEPROMUpdate.Version { var words: String { time.formatted(.dateTime.year().month(.wide).day().locale(Language.shared.locale)) } }
 
 /// Shows what changes, and what to have ready.
 struct ChipSheet: View {
@@ -383,27 +383,27 @@ struct ChipSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Apply Changes to the EEPROM").font(.title2.bold())
-            Text("Changes take effect the next time your Raspberry Pi starts.").foregroundStyle(.secondary).padding(.top, 3)
+            Text(tr("Apply Changes to the EEPROM")).font(.title2.bold())
+            Text(tr("Changes take effect the next time your Raspberry Pi starts.")).foregroundStyle(.secondary).padding(.top, 3)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(spacing: 0) {
                         ForEach(changes) { change in
                             if change.id != changes.first?.id { Divider().padding(.horizontal, 12) }
                             HStack(spacing: 7) {
-                                VStack(alignment: .leading, spacing: 2) { Text(change.name); Text(change.about).font(.subheadline).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading, spacing: 2) { Text(tr(change.name)); Text(tr(change.about)).font(.subheadline).foregroundStyle(.secondary) }
                                 Spacer()
                                 if let old = change.old {
-                                    Text(old).foregroundStyle(.secondary)
-                                    Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary).accessibilityLabel("to")
-                                    Text(change.new)
+                                    Text(tr(old)).foregroundStyle(.secondary)
+                                    Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary).accessibilityLabel(tr("to"))
+                                    Text(tr(change.new))
                                 }
                             }
                             .padding(.horizontal, 12).padding(.vertical, 9)
                         }
                     }
                     .background(.primary.opacity(0.04), in: .rect(cornerRadius: 8))
-                    if !lines.isEmpty { DisclosureGroup("Show Details", isExpanded: $showsLines) {
+                    if !lines.isEmpty { DisclosureGroup(tr("Show Details"), isExpanded: $showsLines) {
                         VStack(spacing: 0) { ForEach(lines) { line($0) } }
                             .padding(.vertical, 5).background(.primary.opacity(0.04), in: .rect(cornerRadius: 8)).padding(.top, 8).foregroundStyle(.primary)
                     }
@@ -419,17 +419,17 @@ struct ChipSheet: View {
             }
             .padding(.top, 18)
             HStack {
-                if chip.isBusy { ProgressView().controlSize(.small); Text(boot.isBusy || !needsDownload ? "Saving the changes…" : "Downloading from Raspberry Pi…").foregroundStyle(.secondary) } else if let target = chip.target {
-                    Text((keepsVersion ? "Your version stays the same: \(target.words)." : "Your settings stay the same.") + (needsDownload ? "\nThe app downloads 2 MB from Raspberry Pi." : "")).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+                if chip.isBusy { ProgressView().controlSize(.small); Text(tr(boot.isBusy || !needsDownload ? "Saving the changes…" : "Downloading from Raspberry Pi…")).foregroundStyle(.secondary) } else if let target = chip.target {
+                    Text((keepsVersion ? tr("Your version stays the same: {value}.", target.words) : tr("Your settings stay the same.")) + (needsDownload ? "\n" + tr("The app downloads 2 MB from Raspberry Pi.") : "")).font(.subheadline).foregroundStyle(.secondary).fixedSize()
                 }
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Apply", action: apply).keyboardShortcut(.defaultAction)
+                Button(tr("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Apply"), action: apply).keyboardShortcut(.defaultAction)
             }
             .controlSize(.large).disabled(chip.isBusy).padding(.top, 22)
         }
         .padding(22).frame(width: 580).interactiveDismissDisabled(chip.isBusy)
-        .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(problem?.reason ?? "") }
+        .alert(tr(problem?.title ?? ""), isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(tr(problem?.reason ?? "")) }
     }
 
     /// What people can lose with an older version.
@@ -445,7 +445,7 @@ struct ChipSheet: View {
     private func warning(_ title: String, _ reason: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-            VStack(alignment: .leading, spacing: 3) { Text(title); Text(reason).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            VStack(alignment: .leading, spacing: 3) { Text(tr(title)); Text(tr(reason)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -455,7 +455,7 @@ struct ChipSheet: View {
             do throws(EEPROMUpdate.Problem) {
                 try await chip.apply()
                 dismiss()
-            } catch { problem = error.words.map { ("The changes couldn’t be applied.", $0 + " Your EEPROM wasn’t changed.") } }
+            } catch { problem = error.words.map { ("The changes couldn’t be applied.", tr($0) + tr(" Your EEPROM wasn’t changed.")) } }
         }
     }
     private func line(_ change: StartupChange) -> some View {

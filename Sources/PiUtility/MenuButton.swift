@@ -6,8 +6,8 @@ struct MenuButton: NSViewRepresentable {
     func makeNSView(context _: Context) -> Catcher { Catcher() }
     func updateNSView(_ view: Catcher, context _: Context) {
         view.menuToOpen = menu
-        view.setAccessibilityLabel(label)
-        view.setAccessibilityValue(value)
+        view.setAccessibilityLabel(tr(label))
+        view.setAccessibilityValue(value.map(tr))
     }
 
     final class Catcher: NSView {
@@ -30,8 +30,8 @@ struct MenuButton: NSViewRepresentable {
         private let run: () -> Void
         init(_ title: String, _ about: String? = nil, isOn: Bool = false, _ run: @escaping () -> Void) {
             self.run = run
-            super.init(title: title, action: #selector(choose), keyEquivalent: "")
-            (target, state, subtitle) = (self, isOn ? .on : .off, about)
+            super.init(title: tr(title), action: #selector(choose), keyEquivalent: "")
+            (target, state, subtitle) = (self, isOn ? .on : .off, about.map(tr))
         }
         required init(coder _: NSCoder) { fatalError() }
         @objc private func choose() { run() }
@@ -44,7 +44,7 @@ struct PopUpLabel: View {
     var isOn = true
     var body: some View {
         HStack(spacing: 7) {
-            Text(value)
+            Text(tr(value))
             Image(systemName: "chevron.up.chevron.down").font(.system(size: 9.5, weight: .semibold)).frame(width: 19, height: 19).background(.primary.opacity(isOn ? 0.08 : 0.04), in: .circle)
         }
         .opacity(isOn ? 1 : 0.35).accessibilityHidden(true)
