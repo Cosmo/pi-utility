@@ -6,6 +6,10 @@ Use Pi Utility to find out where each wire goes, see what's connected to your Ra
 
 Live information and the EEPROM are available on a Raspberry Pi with [Pectin](https://github.com/Cosmo/pectin). On other Mac computers with Apple silicon, you can view the boards and edit startup files.
 
+Click the gear at the bottom of the sidebar or press **⌘,** to switch between English, Simplified Chinese, and the system language. Changes take effect immediately.
+
+点击侧边栏底部的齿轮或按 **⌘,** 打开设置，在“语言”中选择“简体中文”“English”或“跟随系统”。切换后立即生效，下次打开时会保留选择。
+
 ---
 
 <a href="https://youtu.be/qTBR4Wt1q6M#gh-light-mode-only"><img src=".github/window-light.png" alt="Watch the video of Pi Utility. The picture shows a Raspberry Pi 5 in 3D with a name on every port."></a>

@@ -16,7 +16,7 @@ struct StartupPage: View {
     var body: some View {
         VStack(spacing: 0) {
             if !documents.files.isEmpty {
-                if page == .startup { Text("These settings apply to every Raspberry Pi.").foregroundStyle(.secondary).padding(.horizontal, 10).frame(maxWidth: 704, alignment: .leading).padding(.horizontal, 20).padding(.top, 6) } else { Divider() }
+                if page == .startup { Text(tr("These settings apply to every Raspberry Pi.")).foregroundStyle(.secondary).padding(.horizontal, 10).frame(maxWidth: 704, alignment: .leading).padding(.horizontal, 20).padding(.top, 6) } else { Divider() }
                 StartupRows(page: page).id(page)
             } else if boot.exists == false || boot.isRead { nothing.frame(maxHeight: .infinity) } else { Spacer(minLength: 0) }
             Divider()
@@ -33,22 +33,22 @@ struct StartupPage: View {
         }
         .task(id: isShown) { if isShown { await boot.open() } }
         .sheet(isPresented: $isApplying) { ApplySheet() }
-        .alert("Another app changed the settings on BOOT.", isPresented: $isOutdated) {
-            Button("Reload", role: .destructive) { documents.open(boot) }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("If you reload them, your changes here will be lost.") }
-        .confirmationDialog("Open the settings in \(waiting.map(StartupDocuments.name) ?? "")?", isPresented: Binding { waiting != nil } set: { if !$0 { waiting = nil } }, presenting: waiting) { folder in
-            Button("Open", role: .destructive) { open(folder) }
-        } message: { _ in Text("The changes you made to \(StartupDocuments.name(documents.folder)) haven’t been applied, and will be lost.") }
-        .confirmationDialog("Are you sure you want to restart your Raspberry Pi now?", isPresented: $isRestarting) { Button("Restart") { Task { await restart() } } }
-        .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(problem?.reason ?? "") }
+        .alert(tr("Another app changed the settings on BOOT."), isPresented: $isOutdated) {
+            Button(tr("Reload"), role: .destructive) { documents.open(boot) }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { Text(tr("If you reload them, your changes here will be lost.")) }
+        .confirmationDialog(tr("Open the settings in {value}?", tr(waiting.map(StartupDocuments.name) ?? "")), isPresented: Binding { waiting != nil } set: { if !$0 { waiting = nil } }, presenting: waiting) { folder in
+            Button(tr("Open"), role: .destructive) { open(folder) }
+        } message: { _ in Text(tr("The changes you made to {value} haven’t been applied, and will be lost.", tr(StartupDocuments.name(documents.folder)))) }
+        .confirmationDialog(tr("Are you sure you want to restart your Raspberry Pi now?"), isPresented: $isRestarting) { Button(tr("Restart")) { Task { await restart() } } }
+        .alert(tr(problem?.title ?? ""), isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {} message: { Text(tr(problem?.reason ?? "")) }
     }
 
     private var nothing: some View {
         ContentUnavailableView {
-            Label("No Settings", systemImage: "switch.2")
+            Label(tr("No Settings"), systemImage: "switch.2")
         } description: {
-            Text(boot.exists == true && boot.folder == nil && documents.folder == nil ? "Mount the boot volume to change its settings." : "Choose a location with a config.txt or cmdline.txt file.")
+            Text(tr(boot.exists == true && boot.folder == nil && documents.folder == nil ? "Mount the boot volume to change its settings." : "Choose a location with a config.txt or cmdline.txt file."))
         }
     }
 
@@ -72,7 +72,7 @@ struct StartupPage: View {
     private func apply() {
         guard !boot.isBusy, !isApplying else { return }
         if documents.isNew {
-            do { try documents.create() } catch { problem = ("The settings couldn’t be saved in “\(documents.folder?.lastPathComponent ?? "")”.", error.localizedDescription) }
+            do { try documents.create() } catch { problem = (tr("The settings couldn’t be saved in “{value}”.", documents.folder?.lastPathComponent ?? ""), error.localizedDescription) }
         } else if documents.folder != nil { isApplying = true } else {
             Task {
                 if boot.folder == nil { await boot.mount() } else { await boot.refresh() }
@@ -100,26 +100,26 @@ private struct LocationBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("Settings Location:")
+            Text(tr("Settings Location:"))
             Menu {
-                if hasBoot { Toggle(isOn: Binding { isBoot } set: { _ in if !isBoot { choose(nil) } }) { Label("Boot Volume", systemImage: "externaldrive") } }
+                if hasBoot { Toggle(isOn: Binding { isBoot } set: { _ in if !isBoot { choose(nil) } }) { Label(tr("Boot Volume"), systemImage: "externaldrive") } }
                 if let last = documents.folder ?? last { Toggle(isOn: Binding { !isBoot } set: { _ in if isBoot { choose(last) } }) { Label(last.lastPathComponent, systemImage: "folder") } }
                 if hasBoot || documents.folder ?? last != nil { Divider() }
-                Button("Other…") { pick() }
-            } label: { Label(documents.folder?.lastPathComponent ?? (hasBoot ? "Boot Volume" : "None"), systemImage: isBoot ? "externaldrive" : "folder").labelStyle(.titleAndIcon) }
+                Button(tr("Other…")) { pick() }
+            } label: { Label(documents.folder?.lastPathComponent ?? tr(hasBoot ? "Boot Volume" : "None"), systemImage: isBoot ? "externaldrive" : "folder").labelStyle(.titleAndIcon) }
                 .fixedSize()
             Spacer(minLength: 16)
             HStack(spacing: 5) {
                 if boot.problem != nil { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow) } else if documents.isApplied, !documents.isChanged { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-                Text(text).foregroundStyle(.secondary).lineLimit(2)
+                Text(tr(text)).foregroundStyle(.secondary).lineLimit(2)
             }
             .accessibilityElement(children: .combine)
             Group {
                 if boot.isBusy { ProgressView().controlSize(.small) }
-                if documents.isNew { if !documents.files.isEmpty { Button("Apply", action: apply).buttonStyle(.borderedProminent) } } else if documents.isChanged {
-                    Button("Revert", action: revert)
-                    Button("Apply…", action: apply).buttonStyle(.borderedProminent)
-                } else if documents.isApplied { if isBoot, Ports.model != nil { Button("Restart…", action: restart).buttonStyle(.borderedProminent) } } else if !isMounted, hasBoot { Button("Mount…") { Task { await boot.mount() } } }
+                if documents.isNew { if !documents.files.isEmpty { Button(tr("Apply"), action: apply).buttonStyle(.borderedProminent) } } else if documents.isChanged {
+                    Button(tr("Revert"), action: revert)
+                    Button(tr("Apply…"), action: apply).buttonStyle(.borderedProminent)
+                } else if documents.isApplied { if isBoot, Ports.model != nil { Button(tr("Restart…"), action: restart).buttonStyle(.borderedProminent) } } else if !isMounted, hasBoot { Button(tr("Mount…")) { Task { await boot.mount() } } }
             }
             .buttonBorderShape(.capsule).disabled(boot.isBusy)
         }
@@ -137,7 +137,7 @@ private struct LocationBar: View {
     private var text: String {
         if let problem = boot.problem { return problem }
         if documents.isNew { return "No settings yet" }
-        if documents.isChanged { return documents.changes.count == 1 ? "1 change" : "\(documents.changes.count) changes" }
+        if documents.isChanged { return documents.changes.count == 1 ? "1 change" : tr("{value} changes", String(documents.changes.count)) }
         if documents.isApplied { return isBoot && Ports.model != nil ? "Restart to apply the changes" : "Changes applied" }
         if !isMounted { return hasBoot ? "Mount it to change its settings" : "" }
         return documents.files.isEmpty ? "" : "No changes"

@@ -89,10 +89,10 @@ struct EEPROMFacts: View {
         Form {
             Section {
                 ForEach(Array(EEPROM.factoryOrder.filter { $0 != .restart }.enumerated()), id: \.offset) { index, source in row(index + 1, source) }
-            } header: { Text("Default Boot Order") } footer: {
-                Text("If no startup disk is found, your Raspberry Pi tries the list again.").foregroundStyle(.secondary)
+            } header: { Text(tr("Default Boot Order")) } footer: {
+                Text(tr("If no startup disk is found, your Raspberry Pi tries the list again.")).foregroundStyle(.secondary)
             }
-            Section { Link("Raspberry Pi Bootloader Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration")!) }
+            Section { Link(tr("Raspberry Pi Bootloader Documentation"), destination: URL(string: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration")!) }
         }
         .formStyle(.grouped)
     }
@@ -101,7 +101,7 @@ struct EEPROMFacts: View {
         let page = source.page.flatMap { model.has($0) ? $0 : nil }
         let content = LabeledContent {
             if page != nil { Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
-        } label: { Label { Text(source == .card && model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : source.name) } icon: { Text("\(number)").monospacedDigit().foregroundStyle(.secondary) } }.contentShape(.rect)
+        } label: { Label { Text(tr(source == .card && model.id.hasPrefix("cm5") ? "eMMC or microSD Card" : source.name)) } icon: { Text("\(number)").monospacedDigit().foregroundStyle(.secondary) } }.contentShape(.rect)
         if let page { Button { go(page) } label: { content }.buttonStyle(.plain) } else { content }
     }
 }

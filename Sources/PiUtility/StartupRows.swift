@@ -16,20 +16,20 @@ struct StartupRows: View {
             Form {
                 ForEach(Plain.groups.filter { $0.page == page }, id: \.name) { group in
                     let rows = group.ids.compactMap { id in StartupSetting.all.first { $0.id == id } }.map { setting in (setting, selection.filter { $0.settings.contains(setting) }) }.filter { documents.has($0.0.file) && !$0.1.isEmpty }
-                    if !rows.isEmpty { Section(group.name) { ForEach(rows, id: \.0.id) { row($0.0, $0.1) } } }
+                    if !rows.isEmpty { Section(tr(group.name)) { ForEach(rows, id: \.0.id) { row($0.0, $0.1) } } }
                 }
                 let others = documents.state.others
                 if !others.isEmpty, page == .hardware {
                     Section {
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(others.count == 1 ? "1 More Setting" : "\(others.count) More Settings")
-                                Text("This app doesn’t change \(others.count == 1 ? "it" : "them").").font(.subheadline).foregroundStyle(.secondary)
+                                Text(others.count == 1 ? tr("1 More Setting") : tr("{value} More Settings", String(others.count)))
+                                Text(tr(others.count == 1 ? "This app doesn’t change it." : "This app doesn’t change them.")).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
                             about("more", "More Settings") {
                                 VStack(alignment: .leading, spacing: 5) {
-                                    Text("In config.txt:").font(.subheadline).foregroundStyle(.secondary)
+                                    Text(tr("In config.txt:")).font(.subheadline).foregroundStyle(.secondary)
                                     ForEach(others.indices, id: \.self) { index in
                                         if let filter = others[index].filter, index == 0 || others[index - 1].filter != filter { code(filter, .config).padding(.top, 4) }
                                         code(others[index].text, .config)
@@ -65,38 +65,38 @@ struct StartupRows: View {
         let on = all.filter(\.isOn), values = Set(on.compactMap(\.value)), value = values.first ?? setting.guide.standard ?? setting.value
         let choices = setting.isSwitch || setting.isCurve ? [] : StartupFiles.lines(setting.line(with: value), of: setting.file).first?.parts.first?.choices ?? []
         return HStack(spacing: 10) {
-            Toggle(plain.name, sources: all.map { one in Binding { one.isOn } set: { _ in } }, isOn: \.self).toggleStyle(.checkbox).labelsHidden().disabled(!canChange(setting, all)).allowsHitTesting(false)
+            Toggle(tr(plain.name), sources: all.map { one in Binding { one.isOn } set: { _ in } }, isOn: \.self).toggleStyle(.checkbox).labelsHidden().disabled(!canChange(setting, all)).allowsHitTesting(false)
                 // A click on a dash turns it on everywhere, in one step.
-                .overlay { Button(plain.name) { turn(setting, sections, on: on.count < all.count) }.buttonStyle(Invisible()).disabled(!canChange(setting, all)).accessibilityHidden(true) }
+                .overlay { Button(tr(plain.name)) { turn(setting, sections, on: on.count < all.count) }.buttonStyle(Invisible()).disabled(!canChange(setting, all)).accessibilityHidden(true) }
                 .accessibilityAction { turn(setting, sections, on: on.count < all.count) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(plain.name)
+                Text(tr(plain.name))
                 // The text can change, but it is always there, so that no row moves.
                 if let about = plain.about {
-                    if let warning = warning(setting, plain, on) { Label(warning, systemImage: "exclamationmark.triangle.fill").labelStyle(Warning()) } else { Text(about).font(.subheadline).foregroundStyle(.secondary) }
+                    if let warning = warning(setting, plain, on) { Label(tr(warning), systemImage: "exclamationmark.triangle.fill").labelStyle(Warning()) } else { Text(tr(about)).font(.subheadline).foregroundStyle(.secondary) }
                 }
             }
             .lineLimit(1).layoutPriority(1)
             Spacer(minLength: 12)
-            if let remark = remark(all, on) { ViewThatFits(in: .horizontal) { ForEach(remark, id: \.self) { Text($0).lineLimit(1).fixedSize() } }.foregroundStyle(.secondary) }
+            if let remark = remark(all, on) { ViewThatFits(in: .horizontal) { ForEach(remark, id: \.self) { Text(tr($0)).lineLimit(1).fixedSize() } }.foregroundStyle(.secondary) }
             if !choices.isEmpty {
                 let shown = values.count > 1 ? "Multiple Values" : plain.word(value)
                 PopUpLabel(value: shown, isOn: !on.isEmpty).overlay {
                     if !on.isEmpty { MenuButton(label: plain.name, value: shown) { menu(choices, values.count == 1 ? value : nil, setting, sections) } }
                 }
-            } else if !setting.isSwitch, !setting.isCurve, setting.file == .config, !on.isEmpty { Text(values.count > 1 ? "Multiple Values" : plain.word(value)).foregroundStyle(.secondary) }
+            } else if !setting.isSwitch, !setting.isCurve, setting.file == .config, !on.isEmpty { Text(tr(values.count > 1 ? "Multiple Values" : plain.word(value))).foregroundStyle(.secondary) }
             about(setting.id, plain.name) { details(setting, plain) }
         }
         .contentShape(.rect)
         .background { RoundedRectangle(cornerRadius: 7).fill(Color.accentColor.opacity(lit == setting.id ? 0.2 : 0)).padding(.horizontal, -7).padding(.vertical, -5) }
-        .help(canChange(setting, all) ? "" : "To turn this off, select \(all[0].section.family.flatMap { id in StartupSection.boards.first { $0.id == id }?.name } ?? "every Raspberry Pi").")
+        .help(canChange(setting, all) ? "" : tr("To turn this off, select {value}.", tr(all[0].section.family.flatMap { id in StartupSection.boards.first { $0.id == id }?.name } ?? "every Raspberry Pi")))
     }
 
     /// Only if the selected boards don’t agree. The first one that fits is on the page.
     private func remark(_ all: [Found], _ on: [Found]) -> [String]? {
         guard !on.isEmpty, on.count < all.count else { return nil }
-        let off = all.filter { !$0.isOn }, count = "On \(on.count) of \(all.count)"
-        return on.count == 1 ? ["Only \(on[0].section.name)", count] : off.count == 1 ? ["Not on \(off[0].section.name)", count] : [count]
+        let off = all.filter { !$0.isOn }, count = tr("On {value} of {total}", on.count, all.count)
+        return on.count == 1 ? [tr("Only {value}", tr(on[0].section.name)), count] : off.count == 1 ? [tr("Not on {value}", tr(off[0].section.name)), count] : [count]
     }
 
     private func warning(_ setting: StartupSetting, _ plain: Plain, _ on: [Found]) -> String? {
@@ -124,7 +124,7 @@ struct StartupRows: View {
     // MARK: Details
 
     private func about(_ id: String, _ name: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {
-        Button("About \(name)", systemImage: "info.circle") { info = info == id ? nil : id }.labelStyle(.iconOnly).buttonStyle(.borderless).font(.system(size: 15))
+        Button(tr("About {value}", tr(name)), systemImage: "info.circle") { info = info == id ? nil : id }.labelStyle(.iconOnly).buttonStyle(.borderless).font(.system(size: 15))
             .popover(isPresented: Binding { info == id } set: { if !$0, info == id { info = nil } }, arrowEdge: .trailing) {
                 content().padding(16).frame(width: 360, alignment: .leading).background { Color(nsColor: .windowBackgroundColor).padding(-20) }
             }
@@ -135,19 +135,19 @@ struct StartupRows: View {
     private func details(_ setting: StartupSetting, _ plain: Plain) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(plain.name).font(.headline)
-                ForEach(plain.info, id: \.self) { Text(LocalizedStringKey($0)).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true) }
+                Text(tr(plain.name)).font(.headline)
+                ForEach(plain.info, id: \.self) { Text(LocalizedStringKey(tr($0))).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true) }
             }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 if setting.file == .options {
-                    Text("In cmdline.txt, for every Raspberry Pi:").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(tr("In cmdline.txt, for every Raspberry Pi:")).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     code(setting.line, .options)
                 } else {
                     ForEach(((documents.target == .root ? [.root] : []) + documents.shown).filter { $0.settings.contains(setting) }) { section in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(section.name).font(.subheadline).foregroundStyle(.secondary)
-                            if let value = documents.state.value(setting, on: section) { code(setting.line(with: value), .config) } else { Text("Not in config.txt").font(.system(size: 12)).foregroundStyle(.tertiary) }
+                            Text(tr(section.name)).font(.subheadline).foregroundStyle(.secondary)
+                            if let value = documents.state.value(setting, on: section) { code(setting.line(with: value), .config) } else { Text(tr("Not in config.txt")).font(.system(size: 12)).foregroundStyle(.tertiary) }
                         }
                     }
                 }

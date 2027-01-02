@@ -6,6 +6,7 @@ struct PinFilter: Identifiable, Hashable {
     let kind: Kind, number: Int
     var id: Self { self }
     var name: String { (kind == .pin ? "Pin" : "GPIO") + " \(number)" }
+    var displayName: String { kind == .pin ? tr("Pin {value}", String(number)) : name }
     func finds(_ pin: HeaderPin) -> Bool { number == (kind == .pin ? pin.id : pin.gpio) }
 
     /// Reads pin:7, GPIO 7, gpio:2,3,4, or pin:1 gpio:4. If anything else is in the text, there are no filters in it.
@@ -38,7 +39,7 @@ struct PinQuery: Equatable {
     }
 
     /// Nothing if the pin has neither this name nor this number or signal. “GPIO 1” doesn’t find GPIO 12.
-    func match(_ pin: HeaderPin) -> Match? {
+    func match(_ pin: HeaderPin, catalog: Language.Catalog = Language.shared.catalog) -> Match? {
         var match = Match()
         if !filters.isEmpty {
             guard Self.add(filters, pin, to: &match) else { return nil }
@@ -51,10 +52,10 @@ struct PinQuery: Equatable {
             found.isNumber = pin.id == number
             if pin.gpio == number { found.name = pin.name.range(of: "\(number)", options: .backwards) }
         } else {
-            found.name = Self.find(key, in: pin.name)
+            found.name = Self.find(key, in: pin.name, catalog: catalog)
             if found.name == nil, let short = ["Ground": "gnd", "3.3 V": "3v3"][pin.name], short.contains(key) { found.name = pin.name.startIndex..<pin.name.endIndex }
             for job in pin.jobs {
-                if let range = Self.find(key, in: job.name) { found.jobs[job.page] = range } else { found.signals += job.signals.compactMap { signal in Self.find(key, in: signal).map { (signal, $0) } } }
+                if let range = Self.find(key, in: job.name, catalog: catalog) { found.jobs[job.page] = range } else { found.signals += job.signals.compactMap { signal in Self.find(key, in: signal, catalog: catalog).map { (signal, $0) } } }
             }
         }
         guard !found.isEmpty else { return nil }
@@ -73,7 +74,8 @@ struct PinQuery: Equatable {
     private static func sign(_ letter: Character) -> Character? { letter == "²" ? "2" : letter.isLetter || letter.isNumber || letter == "." ? letter.lowercased().first : nil }
 
     /// The place of a key in a text, with everything between its letters. More than one word only counts from the start of a word: “i2c” isn’t in “SPI 2 CE1”.
-    private static func find(_ key: String, in text: String) -> Range<String.Index>? {
+    private static func find(_ key: String, in text: String, catalog: Language.Catalog) -> Range<String.Index>? {
+        if let translated = catalog.words[text], Self.key(translated).contains(key) { return text.startIndex..<text.endIndex }
         let signs = text.indices.compactMap { place in sign(text[place]).map { (sign: $0, place: place) } }
         return signs.map(\.sign).ranges(of: Array(key)).lazy.map { signs[$0.lowerBound].place..<text.index(after: signs[$0.upperBound - 1].place) }.first { range in
             range.lowerBound == text.startIndex || sign(text[text.index(before: range.lowerBound)]) == nil || text[range].allSatisfy { sign($0) != nil }
@@ -91,18 +93,18 @@ struct PinSearch: View {
     private var suggestions: [(filter: PinFilter, other: String)] {
         guard let number = Int(query.text.trimmingCharacters(in: .whitespaces)) else { return [] }
         return PinFilter.Kind.allCases.map { PinFilter(kind: $0, number: number) }.compactMap { filter in
-            pins.first(where: filter.finds).map { (filter, filter.kind == .pin ? $0.name : "Pin \($0.id)") }
+            pins.first(where: filter.finds).map { (filter, filter.kind == .pin ? $0.name : tr("Pin {value}", String($0.id))) }
         }
     }
 
     var body: some View {
         Color.clear.allowsHitTesting(false)
-            .searchable(text: $query.text, tokens: $query.filters, prompt: "Name or Signal") { Text($0.name) }
+            .searchable(text: $query.text, tokens: $query.filters, prompt: Text(tr("Name or Signal"))) { Text($0.displayName) }
             .searchSuggestions {
                 ForEach(suggestions, id: \.filter) { filter, other in
                     HStack(spacing: 6) {
-                        Text(filter.name)
-                        Text(other).foregroundStyle(.secondary)
+                        Text(filter.displayName)
+                        Text(tr(other)).foregroundStyle(.secondary)
                     }
                     .searchCompletion(filter)
                 }
@@ -113,6 +115,12 @@ struct PinSearch: View {
 }
 
 extension AttributedString {
+    /// Match ranges refer to the original signal. A translated label may have entirely different indices.
+    init(localizing source: String, marking range: Range<String.Index>?) {
+        let label = tr(source)
+        self.init(label, marking: label == source || range == nil ? range : label.startIndex..<label.endIndex)
+    }
+
     /// A text with a yellow mark where the search found something.
     init(_ text: String, marking range: Range<String.Index>?) {
         guard let range else { self.init(text); return }

@@ -11,14 +11,14 @@ struct VolumePage: View {
 
     var body: some View {
         if boot.exists == false {
-            ContentUnavailableView("No Boot Volume", systemImage: "externaldrive", description: Text("Connect a drive with Pectin to see its boot volume."))
+            ContentUnavailableView(tr("No Boot Volume"), systemImage: "externaldrive", description: Text(tr("Connect a drive with Pectin to see its boot volume.")))
         } else if boot.exists == true {
             Form {
                 Section { volume } footer: {
-                    Text(boot.folder == nil ? "Mount this volume to view and change startup files. An administrator password is required." : "Your Raspberry Pi starts from the files on this volume. Unmount it before you restart or disconnect the drive.").foregroundStyle(.secondary)
+                    Text(tr(boot.folder == nil ? "Mount this volume to view and change startup files. An administrator password is required." : "Your Raspberry Pi starts from the files on this volume. Unmount it before you restart or disconnect the drive.")).foregroundStyle(.secondary)
                 }
                 if boot.folder != nil {
-                    Section("Settings Files") {
+                    Section(tr("Settings Files")) {
                         file(.config, .hardware)
                         file(.options, .startup)
                     }
@@ -35,7 +35,7 @@ struct VolumePage: View {
                 Text("BOOT")
                 HStack(spacing: 4) {
                     if boot.problem != nil { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
-                    Text(boot.problem ?? Self.state(of: boot)).foregroundStyle(.secondary)
+                    Text(tr(boot.problem ?? Self.state(of: boot))).foregroundStyle(.secondary)
                 }
                 .font(.subheadline)
             }
@@ -44,9 +44,9 @@ struct VolumePage: View {
             if boot.isBusy { ProgressView().controlSize(.small) }
             Group {
                 if let folder = boot.folder {
-                    Button("Show in Finder") { NSWorkspace.shared.open(folder) }
-                    Button("Unmount") { Task { await boot.unmount() } }
-                } else { Button("Mount…") { Task { await boot.mount() } } }
+                    Button(tr("Show in Finder")) { NSWorkspace.shared.open(folder) }
+                    Button(tr("Unmount")) { Task { await boot.unmount() } }
+                } else { Button(tr("Mount…")) { Task { await boot.mount() } } }
             }
             .disabled(boot.isBusy)
         }
@@ -59,7 +59,7 @@ struct VolumePage: View {
         } label: {
             LabeledContent {
                 HStack(spacing: 6) {
-                    Text(page.rawValue)
+                    Text(tr(page.rawValue))
                     Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                 }
             } label: { Text(file.rawValue).monospaced() }

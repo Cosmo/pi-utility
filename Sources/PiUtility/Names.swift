@@ -146,7 +146,7 @@ final class Names {
             taken.append((spot.area, strength))
             let color = simd_mix(colors.tertiary, colors.tint, SIMD4(repeating: Float(frame)))
             for (index, points) in part.lines.enumerated() { line(points.map(camera.place) + (index == part.lines.count - 1 ? [spot.end] : []), 1, color, labels * strength) }
-            word(part.id, .name, middle: CGPoint(x: spot.area.midX, y: spot.area.midY), simd_mix(colors.secondary, colors.label, SIMD4(repeating: Float(frame))), labels * strength)
+            word(tr(part.id), .name, middle: CGPoint(x: spot.area.midX, y: spot.area.midY), simd_mix(colors.secondary, colors.label, SIMD4(repeating: Float(frame))), labels * strength)
         }
 
         // Nothing shines through the board.
@@ -177,7 +177,7 @@ final class Names {
 
         /// Names next to the header, far enough apart to read.
         func draw(_ page: Page, _ strength: Double) {
-            let wires = page.wires.compactMap { wire in header.pin(of: wire).map { (pin: $0, name: wire.name, number: wire.gpio == nil ? "Pin \($0.id)" : $0.name, color: wire.color?.parts) } }
+            let wires = page.wires.compactMap { wire in header.pin(of: wire).map { (pin: $0, name: tr(wire.name), number: wire.gpio == nil ? tr("Pin {value}", String($0.id)) : $0.name, color: wire.color?.parts) } }
             let leads = header.leads(wires.map(\.pin.id)), beside = header.side == .trailing, board = Outline(points: model.size?.corners.map(camera.place) ?? []).path(in: .zero)
             for (index, wire) in wires.enumerated() {
                 let points = leads[index].map(camera.place), end = points.last!, up = header.side == .top
@@ -308,7 +308,7 @@ extension Part {
     /// The name goes away from the board in the direction of its line, until it is clear of the part.
     /// It fades where there is no good place for it: if its line points at the camera, if the board is seen from its edge, or if the board is in the way.
     fileprivate func nameSpot(_ camera: Camera, clearOf solid: [Shadow]) -> Spot {
-        let size = Names.sizes.size(of: id), last = lines.last!.suffix(2), a = last.first!, b = last.last!, start = camera.place(a), from = camera.place(b)
+        let size = Names.sizes.size(of: tr(id)), last = lines.last!.suffix(2), a = last.first!, b = last.last!, start = camera.place(a), from = camera.place(b)
         let length = max(hypot(from.x - start.x, from.y - start.y), 0.001), x = (from.x - start.x) / length, y = (from.y - start.y) / length
         let real = hypot(hypot(b.x - a.x, b.y - a.y), b.z - a.z) * camera.scale
         let gap = 6 + abs(x) * size.width / 2 + abs(y) * size.height / 2

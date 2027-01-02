@@ -13,8 +13,8 @@ struct BoardBubbles: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Apply Settings To").font(.headline)
-                Text(note).font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("Apply Settings To")).font(.headline)
+                Text(tr(note)).font(.subheadline).foregroundStyle(.secondary)
             }
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 0) {
@@ -32,11 +32,11 @@ struct BoardBubbles: View {
         }
         .padding(.horizontal, 10).frame(maxWidth: 704, alignment: .leading).padding(.horizontal, 20)
         .onChange(of: model.id, initial: true) { documents.show(model) }
-        .alert("Add a Raspberry Pi", isPresented: $isAsking) {
-            TextField("Serial Number", text: $serial)
-            Button("Add") { if let new = documents.single(serial) { documents.add(new, undo) } }.disabled(documents.single(serial) == nil)
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("Enter the serial number. To find it on that Raspberry Pi, go to System Settings > General > About.") }
+        .alert(tr("Add a Raspberry Pi"), isPresented: $isAsking) {
+            TextField(tr("Serial Number"), text: $serial)
+            Button(tr("Add")) { if let new = documents.single(serial) { documents.add(new, undo) } }.disabled(documents.single(serial) == nil)
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { Text(tr("Enter the serial number. To find it on that Raspberry Pi, go to System Settings > General > About.")) }
     }
 
     private var note: String {
@@ -51,7 +51,7 @@ struct BoardBubbles: View {
         VStack(spacing: 6) {
             Circle().strokeBorder(.primary.opacity(0.14), lineWidth: 1).background(.primary.opacity(0.03), in: .circle).frame(width: BoardBubble.size, height: BoardBubble.size)
                 .overlay { Image(systemName: "plus").font(.system(size: 21)).foregroundStyle(.secondary) }
-            Text("Add Raspberry Pi").font(.system(size: 11.5)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(width: width - 14)
+            Text(tr("Add Raspberry Pi")).font(.system(size: 11.5)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(width: width - 14)
         }
         .frame(width: width).accessibilityHidden(true)
         .overlay { MenuButton(label: "Add Raspberry Pi", value: nil) { menu } }
@@ -61,7 +61,7 @@ struct BoardBubbles: View {
         let menu = NSMenu(), missing = documents.missing
         for section in missing.filter({ !$0.isSingle }) { menu.addItem(MenuButton.Item(section.name) { documents.add(section, undo) }) }
         if !menu.items.isEmpty { menu.addItem(.separator()) }
-        for section in missing.filter(\.isSingle) { menu.addItem(MenuButton.Item("Only \(section.name)") { documents.add(section, undo) }) }
+        for section in missing.filter(\.isSingle) { menu.addItem(MenuButton.Item(tr("Only {value}", tr(section.name))) { documents.add(section, undo) }) }
         menu.addItem(MenuButton.Item("Serial Number…") { serial = ""; isAsking = true })
         return menu
     }
@@ -81,7 +81,7 @@ private struct BoardBubble: View {
                     .overlay(alignment: .bottomTrailing) {
                         if isOn { Image(systemName: "checkmark.circle.fill").font(.system(size: 17)).symbolRenderingMode(.palette).foregroundStyle(.white, .tint).background(.background, in: .circle.inset(by: -2)) }
                     }
-                Text(section.name).font(.system(size: 11.5)).foregroundStyle(isOn ? .primary : .secondary).multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true).frame(width: width - 14)
+                Text(tr(section.name)).font(.system(size: 11.5)).foregroundStyle(isOn ? .primary : .secondary).multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true).frame(width: width - 14)
             }
             .contentShape(.rect)
         }
@@ -89,13 +89,13 @@ private struct BoardBubble: View {
         .frame(width: width)
         .overlay(alignment: .topLeading) {
             if isHovered, let remove {
-                Button("Remove \(section.name)", systemImage: "xmark.circle.fill", action: remove).labelStyle(.iconOnly).buttonStyle(.plain)
-                    .font(.system(size: 17)).symbolRenderingMode(.palette).foregroundStyle(.white, .gray).help("Remove")
+                Button(tr("Remove {value}", tr(section.name)), systemImage: "xmark.circle.fill", action: remove).labelStyle(.iconOnly).buttonStyle(.plain)
+                    .font(.system(size: 17)).symbolRenderingMode(.palette).foregroundStyle(.white, .gray).help(tr("Remove"))
                     .offset(x: (width - Self.size) / 2 - 4, y: -3)
             }
         }
         .onHover { isHovered = $0 }
-        .contextMenu { if let remove { Button("Remove", action: remove) } }
+        .contextMenu { if let remove { Button(tr("Remove"), action: remove) } }
         .accessibilityAction(named: "Remove") { remove?() }
     }
 

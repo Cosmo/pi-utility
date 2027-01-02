@@ -7,29 +7,30 @@ import SwiftUI
     @State private var screen = Screen()
 
     var body: some Scene {
-        Window("Pi Utility", id: "main") { Main(choice: $choice, screen: screen) }.defaultSize(width: 1120, height: 780)
+        Window("Pi Utility", id: "main") { Main(choice: $choice, screen: screen).environment(\.locale, Language.shared.locale) }.defaultSize(width: 1120, height: 780)
             .commands {
                 SidebarCommands()
                 CommandGroup(before: .saveItem) {
-                    Button("Apply Changes…") { screen.apply?() }.keyboardShortcut("s").disabled(screen.apply == nil)
+                    Button(tr("Apply Changes…")) { screen.apply?() }.keyboardShortcut("s").disabled(screen.apply == nil)
                     Divider()
                 }
                 CommandGroup(replacing: .help) {
-                    Link("config.txt Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/config_txt.html")!)
-                    Link("cmdline.txt Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/configuration.html#kernel-command-line-cmdline-txt")!)
-                    Link("EEPROM Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration")!)
-                    Link("Raspberry Pi Documentation", destination: URL(string: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio")!)
+                    Link(tr("config.txt Documentation"), destination: URL(string: "https://www.raspberrypi.com/documentation/computers/config_txt.html")!)
+                    Link(tr("cmdline.txt Documentation"), destination: URL(string: "https://www.raspberrypi.com/documentation/computers/configuration.html#kernel-command-line-cmdline-txt")!)
+                    Link(tr("EEPROM Documentation"), destination: URL(string: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-bootloader-configuration")!)
+                    Link(tr("Raspberry Pi Documentation"), destination: URL(string: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio")!)
                 }
                 CommandGroup(before: .sidebar) {
-                    Menu("Board") { BoardPicker(choice: $choice) }
+                    Menu(tr("Board")) { BoardPicker(choice: $choice) }
                     ViewCommands(screen: screen, overview: BoardPicker.model(for: choice).overviewName)
                     Divider()
                 }
                 CommandGroup(after: .pasteboard) {
                     Divider()
-                    Button("Find Pin…") { screen.isFinding = true }.keyboardShortcut("f")
+                    Button(tr("Find Pin…")) { screen.isFinding = true }.keyboardShortcut("f")
                 }
             }
+        Settings { LanguageSettings().environment(\.locale, Language.shared.locale) }
     }
 }
 
@@ -50,8 +51,8 @@ import SwiftUI
 private struct ViewCommands: View {
     let screen: Screen, overview: String
     var body: some View {
-        Button(overview) { screen.showOverview?() }.keyboardShortcut("b").disabled(screen.showOverview == nil)
-        Button("Search Again") { screen.search?() }.keyboardShortcut("r").disabled(screen.search == nil)
+        Button(tr(overview)) { screen.showOverview?() }.keyboardShortcut("b").disabled(screen.showOverview == nil)
+        Button(tr("Search Again")) { screen.search?() }.keyboardShortcut("r").disabled(screen.search == nil)
     }
 }
 
@@ -64,9 +65,9 @@ struct BoardPicker: View {
 
     var body: some View {
         // The menu of a picker would leave out the second line.
-        Toggle(isOn: isChosen("")) { Text("Automatic"); Text(Self.model(for: "").name) }
+        Toggle(isOn: isChosen("")) { Text(tr("Automatic")); Text(tr(Self.model(for: "").name)) }
         Divider()
-        ForEach(Model.all) { Toggle($0.name, isOn: isChosen($0.id)) }
+        ForEach(Model.all) { Toggle(tr($0.name), isOn: isChosen($0.id)) }
     }
 
     private func isChosen(_ id: String) -> Binding<Bool> {
@@ -83,21 +84,33 @@ private struct BoardRow: View {
         let name = BoardPicker.model(for: choice).name, isAutomatic = Model.named(choice) == nil
         VStack(spacing: 0) {
             Divider().padding(.horizontal, 16)
-            Menu { BoardPicker(choice: $choice) } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(isAutomatic ? "Automatic" : name)
-                        if isAutomatic { Text(name).font(.caption).foregroundStyle(.secondary) }
+            HStack(spacing: 4) {
+                Menu { BoardPicker(choice: $choice) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(tr(isAutomatic ? "Automatic" : name))
+                            if isAutomatic { Text(tr(name)).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        .frame(height: 30)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     }
-                    .frame(height: 30)
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    .lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5)
+                    .background(.quaternary.opacity(isHovered ? 1 : 0), in: .rect(cornerRadius: 8))
+                    .contentShape(.rect)
                 }
-                .lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5)
-                .background(.quaternary.opacity(isHovered ? 1 : 0), in: .rect(cornerRadius: 8))
-                .contentShape(.rect)
+                .buttonStyle(.plain).onHover { isHovered = $0 }.help(tr("Choose the board to show"))
+                SettingsLink {
+                    Label(tr("Settings"), systemImage: "gearshape")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 16, weight: .medium))
+                        .frame(width: 32, height: 32)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .help(tr("Settings"))
             }
-            .buttonStyle(.plain).onHover { isHovered = $0 }.help("Choose the board to show").padding(8)
+            .padding(8)
         }
     }
 }
@@ -129,9 +142,9 @@ struct Main: View {
             VStack(spacing: 0) {
                 ScrollViewReader { list in
                     List(selection: selection) {
-                        Label(model.overviewName, systemImage: Page.overview.symbol).tag(Page.overview).id(Page.overview.id)
+                        Label(tr(model.overviewName), systemImage: Page.overview.symbol).tag(Page.overview).id(Page.overview.id)
                         ForEach(model.sections, id: \.name) { section in
-                            Section(section.name) { ForEach(section.pages) { Label($0.rawValue, systemImage: $0.symbol) } }
+                            Section(tr(section.name)) { ForEach(section.pages) { Label(tr($0.rawValue), systemImage: $0.symbol) } }
                         }
                     }
                     // You can also open a page on the board, and then its entry may be out of view.
@@ -204,8 +217,8 @@ struct Detail: View {
         .overlay(alignment: .top) { if page == .hardware, StartupDocuments.shared.has(.config) { BoardBubbles(model: model).frame(height: model.view(for: .hardware).shot.area) } }
         .task { try? await Task.sleep(for: .seconds(2)); keepsPins = true }
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
-        .navigationTitle(page == .overview ? model.name : page.entry.rawValue)
-        .navigationSubtitle(subtitle)
+        .navigationTitle(page == .overview ? tr(model.name) : tr(page.entry.rawValue))
+        .navigationSubtitle(tr(subtitle))
         .task(id: Scene(model: model.id, page: page)) { await show() }
         .task(id: page) { await update() }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -220,19 +233,19 @@ struct Detail: View {
         .toolbar {
             if let partner = model.partner {
                 ToolbarItem {
-                    Button(model.hasPorts ? "Hide IO Board" : "Show IO Board") {
+                    Button(tr(model.hasPorts ? "Hide IO Board" : "Show IO Board")) {
                         openPin = nil
                         page = .overview
                         choice = partner
                         opened?.hurry(to: .overview, of: Model.named(partner))
                     }
-                    .help(model.hasPorts ? "Show the module alone" : "Put the module on its IO Board")
+                    .help(tr(model.hasPorts ? "Show the module alone" : "Put the module on its IO Board"))
                 }
                 ToolbarSpacer(.fixed)
             }
             if page == .i2c, isLive {
                 ToolbarItem {
-                    Button("Search Again", systemImage: "arrow.clockwise") { Task { await update() } }
+                    Button(tr("Search Again"), systemImage: "arrow.clockwise") { Task { await update() } }
                         .disabled(status.isSearching)
                 }
             }
@@ -275,7 +288,7 @@ struct Detail: View {
         case _ where model.showsPins(page): JobPins(page: page, model: model, status: isLive ? status : nil, selection: $selectedPin, change: change)
         case _ where model.powerPages.contains(page):
             VStack(spacing: 0) {
-                Picker("Power Source", selection: powerPage) { ForEach(model.powerPages) { Text($0 == .power ? "USB-C" : $0.rawValue).tag($0) } }
+                Picker(tr("Power Source"), selection: powerPage) { ForEach(model.powerPages) { Text(tr($0 == .power ? "USB-C" : $0.rawValue)).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 6)
                 PortFacts(page: .power, about: model.about(page), now: isLive ? status.facts[.power] : nil, specs: model.specs(for: page), settings: settings, change: change)
             }
@@ -295,8 +308,8 @@ struct Detail: View {
 
     private var subtitle: String {
         switch page {
-        case .pins: status.pins.isEmpty || !isLive ? "" : "\(status.pins.values.count { $0 == .free }) available"
-        case .i2c where isLive: status.isSearching ? "Searching…" : status.devices.map { $0.count == 1 ? "1 device" : "\($0.count) devices" } ?? ""
+        case .pins: status.pins.isEmpty || !isLive ? "" : tr("{value} available", String(status.pins.values.count { $0 == .free }))
+        case .i2c where isLive: status.isSearching ? "Searching…" : status.devices.map { $0.count == 1 ? "1 device" : tr("{value} devices", String($0.count)) } ?? ""
         case _ where !page.isSupported && page != .overview: "Not yet supported by Pectin"
         default: ""
         }
@@ -346,7 +359,7 @@ struct BoardTitle: View {
                 if isShown {
                     VStack(alignment: .leading, spacing: 8) {
                         // The volume is the one of this computer, even with another model on the page.
-                        Text(page == .volume && !isLive && BootVolume.shared.exists == true ? "BOOT" : model.name).font(.title.bold())
+                        Text(tr(page == .volume && !isLive && BootVolume.shared.exists == true ? "BOOT" : model.name)).font(.title.bold())
                         if page == .eeprom {
                             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
                                 if isLive, let version = EEPROM.version { row("Version", Text(version, format: .dateTime.year().month(.wide).day())) }
@@ -361,7 +374,7 @@ struct BoardTitle: View {
                             }
                             // Names of drives are long, and there is room at the right.
                             .fixedSize()
-                        } else if let about = model.about(page) { Text(about).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                        } else if let about = model.about(page) { Text(tr(about)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                     }
                     .frame(width: Model.textWidth, height: Model.smallArea, alignment: .leading)
                     .position(x: area.size.width / 2 + model.small.text + Model.textWidth / 2, y: Model.smallArea / 2)
@@ -374,7 +387,7 @@ struct BoardTitle: View {
     }
 
     private func row(_ name: String, _ value: Text) -> some View {
-        GridRow { Text(name).foregroundStyle(.secondary); value.textSelection(.enabled) }
+        GridRow { Text(tr(name)).foregroundStyle(.secondary); value.textSelection(.enabled) }
     }
 }
 
@@ -384,8 +397,8 @@ struct SpecsHeader: View {
     var title: String? = "Specifications"
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let about { Text(about).font(.body).foregroundStyle(.secondary) }
-            if let title { Text(title).font(.headline).foregroundStyle(.primary) }
+            if let about { Text(tr(about)).font(.body).foregroundStyle(.secondary) }
+            if let title { Text(tr(title)).font(.headline).foregroundStyle(.primary) }
         }
     }
 }
@@ -393,7 +406,7 @@ struct SpecsHeader: View {
 struct AboutText: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 10) }
+    var body: some View { Text(tr(text)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 10) }
 }
 
 /// What a port can do, and below that what it reports now.
@@ -409,15 +422,15 @@ struct PortFacts: View {
             // Without specifications, the sentence belongs to the next list.
             if !specs.isEmpty || !hasNow { Section { rows(specs) } header: { SpecsHeader(about: about, title: specs.isEmpty ? nil : "Specifications") } }
             if let now, hasNow {
-                Section { if now.isEmpty { Text(page == .ethernet ? "Not Connected" : "None").foregroundStyle(.secondary) } else { rows(now) } } header: { SpecsHeader(about: specs.isEmpty ? about : nil, title: page.nowTitle) } footer: {
-                    if page == .power { Text((Ports.knowsSupply(now) ? "" : "Power supplies without USB Power Delivery, such as a PoE HAT, can’t be identified. ") + "Values are updated every 30 seconds.").foregroundStyle(.secondary) }
+                Section { if now.isEmpty { Text(tr(page == .ethernet ? "Not Connected" : "None")).foregroundStyle(.secondary) } else { rows(now) } } header: { SpecsHeader(about: specs.isEmpty ? about : nil, title: page.nowTitle) } footer: {
+                    if page == .power { Text((Ports.knowsSupply(now) ? "" : tr("Power supplies without USB Power Delivery, such as a PoE HAT, can’t be identified. ")) + tr("Values are updated every 30 seconds.")).foregroundStyle(.secondary) }
                 }
             }
             if !settings.isEmpty {
-                Section("Settings") {
+                Section(tr("Settings")) {
                     ForEach(settings) { setting in
                         Button { change(setting.id) } label: {
-                            LabeledContent(Plain.of(setting).name) { Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }.contentShape(.rect)
+                            LabeledContent(tr(Plain.of(setting).name)) { Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }.contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                     }
@@ -430,7 +443,7 @@ struct PortFacts: View {
 
     private func rows(_ facts: [Fact]) -> some View {
         ForEach(facts) { fact in
-            LabeledContent(fact.name) { Text(fact.value).monospacedDigit().contentTransition(.numericText()).textSelection(.enabled) }
+            LabeledContent(tr(fact.name)) { Text(tr(fact.value)).monospacedDigit().contentTransition(.numericText()).textSelection(.enabled) }
         }
     }
 }
@@ -460,7 +473,7 @@ struct BoardAbove: Layout {
 
 struct NoHeader: View {
     var body: some View {
-        ContentUnavailableView("No Raspberry Pi", systemImage: "cpu", description: Text("To see connected devices, open this app on a Raspberry Pi with Pectin."))
+        ContentUnavailableView(tr("No Raspberry Pi"), systemImage: "cpu", description: Text(tr("To see connected devices, open this app on a Raspberry Pi with Pectin.")))
     }
 }
 
@@ -473,16 +486,16 @@ struct NoDevices: View {
             case .noDriver: NoHeader()
             case .busOff:
                 ContentUnavailableView {
-                    Label("I²C Is Turned Off", systemImage: Page.i2c.symbol)
+                    Label(tr("I²C Is Turned Off"), systemImage: Page.i2c.symbol)
                 } description: {
-                    Text("To see connected devices, turn on I²C, then restart your Raspberry Pi.")
+                    Text(tr("To see connected devices, turn on I²C, then restart your Raspberry Pi."))
                 } actions: {
-                    Button("Open Hardware Settings", action: turnOn)
+                    Button(tr("Open Hardware Settings"), action: turnOn)
                 }
-            default: ContentUnavailableView("I²C Isn’t Responding", systemImage: Page.i2c.symbol, description: Text(problem.description))
+            default: ContentUnavailableView(tr("I²C Isn’t Responding"), systemImage: Page.i2c.symbol, description: Text(problem.description))
             }
         } else if status.devices?.isEmpty == true {
-            ContentUnavailableView("No Devices", systemImage: Page.i2c.symbol, description: Text("Connect a device to SDA and SCL, then search again."))
+            ContentUnavailableView(tr("No Devices"), systemImage: Page.i2c.symbol, description: Text(tr("Connect a device to SDA and SCL, then search again.")))
         }
     }
 }
